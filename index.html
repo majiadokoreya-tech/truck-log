@@ -11,10 +11,10 @@
 <meta name="application-name" content="運転日報">
 <title>🚛 運転日報</title>
 <meta name="apple-mobile-web-app-title" content="運転日報">
-<meta name="application-version" content="2026.11.11.1">
+<meta name="application-version" content="2026.12.02.1">
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
-<!-- latest: PROD complete integrated PWA build 2026.11.11.1 -->
+<!-- latest: PROD complete integrated PWA build 2026.12.02.1 -->
 <link rel="manifest" href="./manifest.webmanifest?v=2026.11.09.2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
@@ -116,6 +116,16 @@ input[type=number]{-moz-appearance:textfield}
 .app-save-status span{padding:2px 6px;border-radius:6px;background:#ededed;color:#555;overflow-wrap:anywhere}
 .app-save-status span[data-kind="warning"]{background:#fff1d6;color:#795000}
 .app-save-status span[data-kind="error"]{background:#ffe4e4;color:#a51e1e}
+
+.distance-calc-button{flex:none;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:9px;min-width:40px;min-height:44px;font-size:20px;cursor:pointer}
+.distance-calc-modal{max-width:440px;padding-bottom:max(20px,env(safe-area-inset-bottom))}
+.distance-calc-expression{width:100%;font-size:24px;text-align:right;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:12px;box-sizing:border-box}
+.distance-calc-result{text-align:right;font-size:20px;font-weight:700;color:var(--accent);margin:8px 0;min-height:30px;overflow-wrap:anywhere}
+.distance-calc-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.distance-calc-key{min-height:48px;border:1px solid var(--border);border-radius:10px;background:var(--surface2);color:var(--text);font-size:22px;cursor:pointer}
+.distance-calc-key.operator{color:var(--accent);font-weight:700}
+.distance-calc-error{min-height:22px;font-size:12px;color:var(--red);margin-bottom:6px}
+#distanceCalculatorApply:disabled{opacity:.45;cursor:not-allowed}
 </style>
 </head>
 <body>
@@ -129,7 +139,7 @@ input[type=number]{-moz-appearance:textfield}
     <span id="appConnectionStatus">接続確認中…</span>
     <span id="appLocalSaveStatus">端末保存確認中…</span>
     <span id="appDriveSaveStatus">Drive保存確認中…</span>
-    <span id="appPwaStatus">v2026.11.11.1</span>
+    <span id="appPwaStatus">v2026.12.02.1</span>
   </div>
 </div>
 <div class="tabs">
@@ -214,9 +224,9 @@ input[type=number]{-moz-appearance:textfield}
     <div class="accordion-body" id="inputDistanceAccordion" onclick="event.stopPropagation();">
       <button onclick="saveRecordAndMoveNext('inputDistanceAccordion')" class="time-save-btn" style="width:100%;margin-bottom:8px;">💾 保存</button>
       <div style="display:flex;flex-direction:column;gap:8px;">
-        <div style="display:flex;align-items:center;gap:8px;"><div style="font-size:11px;color:var(--muted);min-width:36px;">1台目</div><input class="input-field" type="number" min="0" id="distance1" placeholder="0" oninput="updateTotalDistance()" style="flex:1;min-width:0;"><div style="font-size:11px;color:var(--muted);">km</div><button type="button" class="distance-mode-btn" id="distanceMode1" onclick="toggleDistanceMode(0)" style="display:none;" aria-label="1段目の距離手当を切り替え">ツーマン</button></div>
-        <div style="display:flex;align-items:center;gap:8px;"><div style="font-size:11px;color:var(--muted);min-width:36px;">2台目</div><input class="input-field" type="number" min="0" id="distance2" placeholder="0" oninput="updateTotalDistance()" style="flex:1;min-width:0;"><div style="font-size:11px;color:var(--muted);">km</div><button type="button" class="distance-mode-btn" id="distanceMode2" onclick="toggleDistanceMode(1)" style="display:none;" aria-label="2段目の距離手当を切り替え">ツーマン</button></div>
-        <div style="display:flex;align-items:center;gap:8px;"><div style="font-size:11px;color:var(--muted);min-width:36px;">3台目</div><input class="input-field" type="number" min="0" id="distance3" placeholder="0" oninput="updateTotalDistance()" style="flex:1;min-width:0;"><div style="font-size:11px;color:var(--muted);">km</div><button type="button" class="distance-mode-btn" id="distanceMode3" onclick="toggleDistanceMode(2)" style="display:none;" aria-label="3段目の距離手当を切り替え">ツーマン</button></div>
+        <div style="display:flex;align-items:center;gap:8px;"><div style="font-size:11px;color:var(--muted);min-width:36px;">1台目</div><input class="input-field" type="number" min="0" id="distance1" placeholder="0" oninput="updateTotalDistance()" style="flex:1;min-width:0;"><div style="font-size:11px;color:var(--muted);">km</div><button type="button" class="distance-calc-button" onclick="openDistanceCalculator(1)" aria-label="1台目の走行距離を電卓で計算">🧮</button><button type="button" class="distance-mode-btn" id="distanceMode1" onclick="toggleDistanceMode(0)" style="display:none;" aria-label="1段目の距離手当を切り替え">ツーマン</button></div>
+        <div style="display:flex;align-items:center;gap:8px;"><div style="font-size:11px;color:var(--muted);min-width:36px;">2台目</div><input class="input-field" type="number" min="0" id="distance2" placeholder="0" oninput="updateTotalDistance()" style="flex:1;min-width:0;"><div style="font-size:11px;color:var(--muted);">km</div><button type="button" class="distance-calc-button" onclick="openDistanceCalculator(2)" aria-label="2台目の走行距離を電卓で計算">🧮</button><button type="button" class="distance-mode-btn" id="distanceMode2" onclick="toggleDistanceMode(1)" style="display:none;" aria-label="2段目の距離手当を切り替え">ツーマン</button></div>
+        <div style="display:flex;align-items:center;gap:8px;"><div style="font-size:11px;color:var(--muted);min-width:36px;">3台目</div><input class="input-field" type="number" min="0" id="distance3" placeholder="0" oninput="updateTotalDistance()" style="flex:1;min-width:0;"><div style="font-size:11px;color:var(--muted);">km</div><button type="button" class="distance-calc-button" onclick="openDistanceCalculator(3)" aria-label="3台目の走行距離を電卓で計算">🧮</button><button type="button" class="distance-mode-btn" id="distanceMode3" onclick="toggleDistanceMode(2)" style="display:none;" aria-label="3段目の距離手当を切り替え">ツーマン</button></div>
         <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--border);"><div style="font-size:13px;color:var(--muted);">合計</div><div style="font-family:'Oswald',sans-serif;font-size:18px;color:var(--accent);" id="distanceTotal">0 <span style="font-size:12px;color:var(--muted);">km</span></div></div>
       </div>
       <div id="twoManDistanceInfo" style="display:none;margin-top:8px;padding:12px;border:1px solid var(--accent);border-radius:10px;background:rgba(230,105,25,.08);font-size:13px;line-height:1.8;"></div><input type="hidden" id="distance">
@@ -305,6 +315,20 @@ input[type=number]{-moz-appearance:textfield}
   </div>
 </div>
 
+<div class="modal-overlay" id="distanceCalculatorOverlay" style="z-index:1400;" onclick="if(event.target===this)closeDistanceCalculator()">
+  <div class="modal distance-calc-modal" role="dialog" aria-modal="true" aria-labelledby="distanceCalculatorTitle" aria-describedby="distanceCalculatorHelp">
+    <div class="modal-title" id="distanceCalculatorTitle">🧮 走行距離の計算</div>
+    <input class="distance-calc-expression" id="distanceCalculatorExpression" type="text" readonly inputmode="none" aria-label="計算式" value="0">
+    <div class="distance-calc-result" id="distanceCalculatorResult" role="status" aria-live="polite">計算結果：0 km</div>
+    <div class="distance-calc-error" id="distanceCalculatorError" role="alert"></div>
+    <div class="distance-calc-grid"><button type="button" class="distance-calc-key operator" id="distanceCalculatorClear" onclick="distanceCalculatorPress('clear')">C</button><button type="button" class="distance-calc-key operator" aria-label="1文字削除" onclick="distanceCalculatorPress('back')">⌫</button><button type="button" class="distance-calc-key operator" onclick="distanceCalculatorPress('/')">÷</button><button type="button" class="distance-calc-key operator" onclick="distanceCalculatorPress('*')">×</button><button type="button" class="distance-calc-key" onclick="distanceCalculatorPress('7')">7</button><button type="button" class="distance-calc-key" onclick="distanceCalculatorPress('8')">8</button><button type="button" class="distance-calc-key" onclick="distanceCalculatorPress('9')">9</button><button type="button" class="distance-calc-key operator" onclick="distanceCalculatorPress('-')">−</button><button type="button" class="distance-calc-key" onclick="distanceCalculatorPress('4')">4</button><button type="button" class="distance-calc-key" onclick="distanceCalculatorPress('5')">5</button><button type="button" class="distance-calc-key" onclick="distanceCalculatorPress('6')">6</button><button type="button" class="distance-calc-key operator" onclick="distanceCalculatorPress('+')">+</button><button type="button" class="distance-calc-key" onclick="distanceCalculatorPress('1')">1</button><button type="button" class="distance-calc-key" onclick="distanceCalculatorPress('2')">2</button><button type="button" class="distance-calc-key" onclick="distanceCalculatorPress('3')">3</button><button type="button" class="distance-calc-key operator" onclick="distanceCalculatorPress('equals')">=</button><button type="button" class="distance-calc-key" style="grid-column:span 2;" onclick="distanceCalculatorPress('0')">0</button><button type="button" class="distance-calc-key operator" style="grid-column:span 2;" onclick="distanceCalculatorPress('.')">.</button></div>
+    <p id="distanceCalculatorHelp" style="font-size:11px;color:var(--muted);line-height:1.6;margin:10px 0;">例：終了メーター − 開始メーター。×・÷を先に計算し、小数点以下6桁まで表示します。</p>
+    <div style="display:flex;gap:8px;">
+      <button type="button" class="modal-close" onclick="closeDistanceCalculator()" style="flex:1;padding:12px;">キャンセル</button>
+      <button type="button" id="distanceCalculatorApply" class="main-btn accent" onclick="applyDistanceCalculator()" style="flex:2;margin:0;">この距離を入力</button>
+    </div>
+  </div>
+</div>
 <div class="modal-overlay" id="chlorineToxicOverlay" style="z-index:1300;" onclick="if(event.target===this)closeChlorineToxicChoice()">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="chlorineToxicTitle" aria-describedby="chlorineToxicDescription">
     <div class="modal-title" id="chlorineToxicTitle">⚗️ 塩素搭載の毒手当</div>
@@ -2508,10 +2532,10 @@ var hist=jget('backupHistory',[]), gl=document.getElementById('backupGenerationL
 - バックアップ形式v7。Drive保存確認、残業・各種手当など既存機能を維持
 -->
 <script id="truckLogPwaIntegration">
-/* 運転日報 PWA 2026.11.11.1: display-only status; existing data keys stay unchanged. */
+/* 運転日報 PWA 2026.12.02.1: display-only status; existing data keys stay unchanged. */
 (function () {
   'use strict';
-  var VERSION = '2026.11.11.1';
+  var VERSION = '2026.12.02.1';
   var registration = null;
   var updateInFlight = null;
   var updateReady = false;
@@ -2680,8 +2704,150 @@ var hist=jget('backupHistory',[]), gl=document.getElementById('backupGenerationL
 - 塩素搭載解除、塩素搭載＋配送、他の仕事内容・各種手当・日報保存・Drive/Apps Script・PWA固有IDを維持
 - PWA版番号・専用キャッシュ番号を更新。既存機能を維持した完全統合版
 -->
+<script id="distanceCalculatorIntegration">
+/* Distance calculator: UI-only, uses the existing input/update/save pipeline. */
+(function(){
+  'use strict';
+  var pending=null;
+  var expression='';
+  var justCalculated=false;
+  var overlay=document.getElementById('distanceCalculatorOverlay');
+  var display=document.getElementById('distanceCalculatorExpression');
+  var resultDisplay=document.getElementById('distanceCalculatorResult');
+  var applyButton=document.getElementById('distanceCalculatorApply');
+  var errorDisplay=document.getElementById('distanceCalculatorError');
+
+  // Deliberately parse arithmetic; never execute a string as JavaScript.
+  function calculate(source){
+    var text=String(source).replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-').replace(/\s/g,'');
+    if(!text||text.length>80||!/^[0-9.+*/()\-]+$/.test(text))throw new Error('式を入力してください');
+    var pos=0;
+    function factor(){
+      if(text[pos]==='+'){pos++;return factor();}
+      if(text[pos]==='-'){pos++;return -factor();}
+      if(text[pos]==='('){pos++;var nested=sum();if(text[pos]!==')')throw new Error('かっこを確認してください');pos++;return nested;}
+      var match=/^(?:\d+(?:\.\d*)?|\.\d+)/.exec(text.slice(pos));
+      if(!match)throw new Error('式を確認してください');
+      pos+=match[0].length;
+      var value=Number(match[0]);
+      if(!Number.isFinite(value))throw new Error('数値が大きすぎます');
+      return value;
+    }
+    function term(){
+      var value=factor();
+      while(text[pos]==='*'||text[pos]==='/'){
+        var operator=text[pos++],right=factor();
+        if(operator==='/'&&right===0)throw new Error('0では割れません');
+        value=operator==='*'?value*right:value/right;
+      }
+      return value;
+    }
+    function sum(){
+      var value=term();
+      while(text[pos]==='+'||text[pos]==='-'){
+        var operator=text[pos++],right=term();
+        value=operator==='+'?value+right:value-right;
+      }
+      return value;
+    }
+    var result=sum();
+    if(pos!==text.length)throw new Error('式を確認してください');
+    if(!Number.isFinite(result)||Math.abs(result)>Number.MAX_SAFE_INTEGER)throw new Error('計算結果が大きすぎます');
+    return Number(result.toFixed(6));
+  }
+  function render(){
+    display.value=expression.replace(/\*/g,'×').replace(/\//g,'÷')||'0';
+    errorDisplay.textContent='';
+    try{
+      var value=calculate(expression);
+      resultDisplay.textContent=value.toLocaleString('ja-JP',{maximumFractionDigits:6})+' km';
+      applyButton.disabled=value<0;
+      if(value<0)errorDisplay.textContent='距離には0以上の値を入力してください。';
+    }catch(error){
+      resultDisplay.textContent=expression?'計算途中':'計算結果：0 km';
+      applyButton.disabled=true;
+    }
+  }
+  function close(){
+    var previous=pending;pending=null;
+    overlay.classList.remove('open');
+    if(previous&&previous.focus&&typeof previous.focus.focus==='function')previous.focus.focus();
+  }
+  function open(index){
+    if(index!==1&&index!==2&&index!==3)return;
+    var input=document.getElementById('distance'+index);
+    pending={input:input,date:document.getElementById('inputDate').value,editingId:editingId,value:input.value,focus:document.activeElement};
+    expression=input.value||'';
+    justCalculated=false;
+    document.getElementById('distanceCalculatorTitle').textContent='🧮 '+index+'台目の走行距離';
+    overlay.classList.add('open');render();
+    document.getElementById('distanceCalculatorClear').focus();
+  }
+  function press(value){
+    if(!pending)return;
+    errorDisplay.textContent='';
+    if(value==='clear'){expression='';justCalculated=false;render();return;}
+    if(value==='back'){expression=expression.slice(0,-1);justCalculated=false;render();return;}
+    if(value==='equals'){
+      try{expression=String(calculate(expression));justCalculated=true;render();}
+      catch(error){errorDisplay.textContent=error.message;}
+      return;
+    }
+    if(!/^[0-9.+*/()\-]$/.test(value))return;
+    if(justCalculated&&/^[0-9.(]$/.test(value))expression='';
+    justCalculated=false;
+    if(expression.length>=80){errorDisplay.textContent='式は80文字以内にしてください。';return;}
+    expression+=value;render();
+  }
+  function apply(){
+    if(!pending)return;
+    var target=pending;
+    if(target.date!==document.getElementById('inputDate').value||target.editingId!==editingId||target.input.value!==target.value){
+      close();showToast('入力内容が変わりました。電卓を開き直してください',true);return;
+    }
+    try{
+      var result=calculate(expression);
+      if(result<0)throw new Error('距離には0以上の値を入力してください。');
+      target.input.value=String(result);
+      // Original oninput handler recalculates total, two-man allowance and progress.
+      target.input.dispatchEvent(new Event('input',{bubbles:true}));
+      close();showToast('🧮 計算結果 '+result+' kmを入力しました。保存ボタンで確定してください');
+    }catch(error){errorDisplay.textContent=error.message;}
+  }
+  window.openDistanceCalculator=open;
+  window.closeDistanceCalculator=close;
+  window.distanceCalculatorPress=press;
+  window.applyDistanceCalculator=apply;
+  document.addEventListener('keydown',function(event){
+    if(!pending)return;
+    if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();return;}
+    if(event.key==='Tab'){
+      var buttons=Array.from(overlay.querySelectorAll('button:not([disabled])'));
+      var index=buttons.indexOf(document.activeElement);
+      if(buttons.length){event.preventDefault();buttons[(index+(event.shiftKey?-1:1)+buttons.length)%buttons.length].focus();}
+      return;
+    }
+    if(event.ctrlKey||event.metaKey||event.altKey)return;
+    var value=event.key==='Enter'||event.key==='='?'equals':event.key==='Backspace'?'back':event.key==='Delete'?'clear':event.key;
+    if(['equals','back','clear'].includes(value)||/^[0-9.+*/()\-]$/.test(value)){
+      event.preventDefault();event.stopPropagation();press(value);
+    }
+  },true);
+})();
+
+</script>
+<!--
+変更履歴 2026/12/02 PROD v2026.12.02.1
+- 走行距離1〜3台目それぞれに電卓ボタンを追加。押した欄を対象に電卓を表示
+- 四則演算・小数・クリア・1文字削除・計算結果表示と「この距離を入力」を追加
+- 計算結果は対象欄だけへ反映し、既存のinputイベントで合計距離・ツーマン/ワンマン距離手当・入力状況を再計算。記録確定は従来の保存ボタン
+- キャンセル時は元の入力を維持。日付/編集対象/入力変更の検査、負距離・0除算・非有限値の防止。式をコードとして実行しない
+- 既存日報・毒手当カレンダー・塩素選択・各種手当・保存キー・Drive/Apps Script・PWA固有IDを維持
+- PWAと専用キャッシュの版番号を更新
+-->
 </body>
 </html>
+
 
 
 
