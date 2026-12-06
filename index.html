@@ -11,10 +11,10 @@
 <meta name="application-name" content="運転日報">
 <title>🚛 運転日報</title>
 <meta name="apple-mobile-web-app-title" content="運転日報">
-<meta name="application-version" content="2026.12.06.1">
+<meta name="application-version" content="2026.12.06.2">
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
-<!-- latest: PROD complete integrated PWA build 2026.12.06.1 -->
+<!-- latest: PROD complete integrated PWA build 2026.12.06.2 -->
 <link rel="manifest" href="./manifest.webmanifest?v=2026.11.09.2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
@@ -139,7 +139,7 @@ input[type=number]{-moz-appearance:textfield}
     <span id="appConnectionStatus">接続確認中…</span>
     <span id="appLocalSaveStatus">端末保存確認中…</span>
     <span id="appDriveSaveStatus">Drive保存確認中…</span>
-    <span id="appPwaStatus">v2026.12.06.1</span>
+    <span id="appPwaStatus">v2026.12.06.2</span>
   </div>
 </div>
 <div class="tabs">
@@ -210,7 +210,7 @@ input[type=number]{-moz-appearance:textfield}
       </div>
       <div class="time-card time-card-ot">
         <div class="time-card-header"><div class="time-card-title">⏰ 残業時間</div><div class="time-card-value" id="overtimeDisplay">なし</div><button class="time-save-btn" onclick="saveRecordAndMoveNext('inputTimeAccordion')">💾 保存</button></div>
-        <div class="time-subtitle">時間（0=残業なし）</div><div class="time-btn-row" id="overtimeHourBtns"></div>
+        <div style="font-size:11px;color:var(--muted);line-height:1.6;margin-bottom:8px;">手動で変更して保存した残業時間は、記録・集計でもその値を優先します。出勤・退勤時刻を変更すると再計算します。</div><div class="time-subtitle">時間（0=残業なし）</div><div class="time-btn-row" id="overtimeHourBtns"></div>
         <div class="time-subtitle">分</div><div class="time-btn-row" id="overtimeMinBtns"><div class="time-btn" onclick="setOvertimeMin(0)">0</div><div class="time-btn" onclick="setOvertimeMin(15)">.25</div><div class="time-btn" onclick="setOvertimeMin(30)">.5</div><div class="time-btn" onclick="setOvertimeMin(45)">.75</div></div>
       </div>
       <input type="hidden" id="startTime"><input type="hidden" id="endTime">
@@ -862,6 +862,7 @@ function calcHalfLeaveOvertimeHoursFromRecord(r){
 }
 function calcEffectiveOvertimeHours(r){
   if(!r||isRestRecord(r))return 0;
+  if(r.overtimeManual===true)return Math.max(0,parseFloat(r.overtime)||0);
   if(isHalfLeaveRecord(r))return calcHalfLeaveOvertimeHoursFromRecord(r);
   if(isLongDistanceRecord(r))return calcLongDistanceOvertimeHours(r);
   if(isSundayRecord(r))return calcSundayAllowanceHours(r);
@@ -1236,7 +1237,7 @@ function goToInput(date){
   window.scrollTo({top:0,behavior:'smooth'});
   showToast('📅 '+date.replace(/-/g,'/')+'の入力画面');
 }
-function saveRecord(){var date=document.getElementById('inputDate').value;if(!date){showToast('❗ 日付を入力してください',true);return}var old=editingId?getRecords().find(function(r){return String(r.id)===String(editingId)}):null;var record={id:editingId||Date.now(),date:date,jobs:selectedJobs.slice(),startTime:document.getElementById('startTime').value,endTime:document.getElementById('endTime').value,overtime:getOvertimeValue(),distance:parseFloat(document.getElementById('distance').value)||0,distanceSegments:getFormDistanceSegments(),longDistancePay:parseInt(document.getElementById('longDistancePay').value)||0,toxicCount:toxicCount,toxicPay:toxicCount*2500,trailerOn:trailerOn,trailerPay:trailerOn?3000:0,otherPay:0,jobMemo:normalizeJobMemoText(document.getElementById('jobMemo').value),memo:'',otRate:old&&old.otRate?parseInt(old.otRate):getCurrentOTRate(),holidayRate:old&&old.holidayRate?parseInt(old.holidayRate):getCurrentHolidayRate()};var records=getRecords();if(editingId){records=records.map(function(r){return String(r.id)===String(editingId)?record:r});showToast('✅ 更新しました！')}else{records.unshift(record);showToast('✅ 保存しました！')}saveRecords(records);
+function saveRecord(){var date=document.getElementById('inputDate').value;if(!date){showToast('❗ 日付を入力してください',true);return}var old=editingId?getRecords().find(function(r){return String(r.id)===String(editingId)}):null;var record={id:editingId||Date.now(),date:date,jobs:selectedJobs.slice(),startTime:document.getElementById('startTime').value,endTime:document.getElementById('endTime').value,overtime:getOvertimeValue(),distance:parseFloat(document.getElementById('distance').value)||0,distanceSegments:getFormDistanceSegments(),longDistancePay:parseInt(document.getElementById('longDistancePay').value)||0,toxicCount:toxicCount,toxicPay:toxicCount*2500,trailerOn:trailerOn,trailerPay:trailerOn?3000:0,otherPay:0,jobMemo:normalizeJobMemoText(document.getElementById('jobMemo').value),memo:'',otRate:old&&old.otRate?parseInt(old.otRate):getCurrentOTRate(),holidayRate:old&&old.holidayRate?parseInt(old.holidayRate):getCurrentHolidayRate()};record.overtimeManual=!isRestRecord(record)&&Math.abs(record.overtime-calcEffectiveOvertimeHours(record))>0.000001;var records=getRecords();if(editingId){records=records.map(function(r){return String(r.id)===String(editingId)?record:r});showToast('✅ 更新しました！')}else{records.unshift(record);showToast('✅ 保存しました！')}saveRecords(records);
   renderLeavePanel();
   var keepDate=date;
   resetForm(false);
@@ -2539,10 +2540,10 @@ var hist=jget('backupHistory',[]), gl=document.getElementById('backupGenerationL
 - バックアップ形式v7。Drive保存確認、残業・各種手当など既存機能を維持
 -->
 <script id="truckLogPwaIntegration">
-/* 運転日報 PWA 2026.12.06.1: display-only status; existing data keys stay unchanged. */
+/* 運転日報 PWA 2026.12.06.2: display-only status; existing data keys stay unchanged. */
 (function () {
   'use strict';
-  var VERSION = '2026.12.06.1';
+  var VERSION = '2026.12.06.2';
   var registration = null;
   var updateInFlight = null;
   var updateReady = false;
@@ -2861,8 +2862,19 @@ var hist=jget('backupHistory',[]), gl=document.getElementById('backupGenerationL
 - 平日・土曜祝日・長距離・半日有給・休みの計算、その他の休憩帯、各種手当・電卓・保存・Drive/Apps Script・PWA固有IDを維持
 - PWA/専用キャッシュ版番号を更新。完全統合版
 -->
+<!--
+変更履歴 2026/12/06 PROD v2026.12.06.2
+- 残業の手動変更を保存しても記録/集計側が自動計算で上書き表示していた不一致を修正
+- 保存時に勤務時刻からの自動計算値と入力残業値を比較し、異なる場合はovertimeManual=trueを記録
+- 明示的な手動保存値はカレンダー・詳細・編集画面・月間集計/支給額で優先。通常保存と旧記録は従来の自動計算を維持
+- 休みは対象時間0を維持。出勤/退勤を変更した場合は既存の自動再計算へ戻る
+- 手動値は既存のovertimeに保存し、追加フラグもJSONバックアップ/復元に保持
+- 日曜6hから休憩0.5hを引く修正、電卓・塩素選択・各種手当・保存キー・Drive/Apps Script・PWA固有IDを維持
+- PWA/専用キャッシュ版番号を更新
+-->
 </body>
 </html>
+
 
 
 
