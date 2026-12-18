@@ -11,10 +11,10 @@
 <meta name="application-name" content="運転日報">
 <title>🚛 運転日報</title>
 <meta name="apple-mobile-web-app-title" content="運転日報">
-<meta name="application-version" content="2026.12.17.1">
+<meta name="application-version" content="2026.12.18.1">
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
-<!-- latest: PROD complete integrated PWA build 2026.12.17.1 -->
+<!-- latest: PROD complete integrated PWA build 2026.12.18.1 -->
 <link rel="manifest" href="./manifest.webmanifest?v=2026.11.09.2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
@@ -139,7 +139,7 @@ input[type=number]{-moz-appearance:textfield}
     <span id="appConnectionStatus">接続確認中…</span>
     <span id="appLocalSaveStatus">端末保存確認中…</span>
     <span id="appDriveSaveStatus">Drive保存確認中…</span>
-    <span id="appPwaStatus">v2026.12.17.1</span>
+    <span id="appPwaStatus">v2026.12.18.1</span>
   </div>
 </div>
 <div class="tabs">
@@ -150,7 +150,7 @@ input[type=number]{-moz-appearance:textfield}
 
 <div class="page active" id="page-input">
   <div class="section" style="position:sticky;top:108px;z-index:90;margin-bottom:10px;">
-    <div class="date-input-wrap"><input type="date" id="inputDate" style="font-size:17px;font-family:'Oswald',sans-serif;"></div>
+    <div id="inputDateBanner" role="status" style="font-weight:700;font-size:19px;margin-bottom:8px;"></div><button type="button" class="copy-btn" id="inputTodayButton" onclick="openTodayInput()">📅 今日を入力</button><div id="inputDraftStatus" aria-live="polite" style="font-size:11px;margin:6px 0;"></div><details><summary onclick="showInputRecovery()" style="font-size:12px;cursor:pointer;">下書き・変更前の履歴（直近100件）</summary><div id="inputRecoveryList" style="display:flex;flex-direction:column;max-height:240px;overflow:auto;"></div></details><div class="date-input-wrap"><input type="date" id="inputDate" style="font-size:17px;font-family:'Oswald',sans-serif;"></div>
   </div>
   <div class="section" id="inputProgressSection" style="padding:12px;margin-bottom:10px;">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
@@ -1955,7 +1955,7 @@ applyInputAccordionState();
 renderRecords();
 renderLeavePanel();
 addSwipe(document.getElementById('page-records'),function(){changeMonth(1)},function(){changeMonth(-1)});
-addSwipe(document.getElementById('page-input'),function(){changeInputDateBy(1)},function(){changeInputDateBy(-1)});
+// 入力画面の横スワイプによる意図しない日付変更を廃止。
 addSwipe(document.getElementById('page-stats'),function(){changeStatsMonth(1)},function(){changeStatsMonth(-1)});
 setTimeout(function(){var t=document.getElementById('cal-today');if(t)t.scrollIntoView({behavior:'smooth',block:'center'})},150);
 var todayRecord=getRecords().find(function(r){return r.date===getLocalDateStr()});if(todayRecord)loadRecordToForm(todayRecord);refreshMemoButtonStates();if(hasMemoPart('㈱カネカ 大阪')||hasMemoPart('PM搭載'))syncKanekaPmToxic();updateInputProgress();setTimeout(openOnlyNextRequiredAccordion,180);
@@ -2542,10 +2542,10 @@ var hist=jget('backupHistory',[]), gl=document.getElementById('backupGenerationL
 - バックアップ形式v7。Drive保存確認、残業・各種手当など既存機能を維持
 -->
 <script id="truckLogPwaIntegration">
-/* 運転日報 PWA 2026.12.17.1: display-only status; existing data keys stay unchanged. */
+/* 運転日報 PWA 2026.12.18.1: display-only status; existing data keys stay unchanged. */
 (function () {
   'use strict';
-  var VERSION = '2026.12.17.1';
+  var VERSION = '2026.12.18.1';
   var registration = null;
   var updateInFlight = null;
   var updateReady = false;
@@ -2879,6 +2879,111 @@ var hist=jget('backupHistory',[]), gl=document.getElementById('backupGenerationL
 - 2027年1月の確認済み会社カレンダーを追加：1〜3日・11日および土日休み、16日（土）は通常出勤日
 - 2月以降の会社休日は未確定と設定画面に明記。過年度カレンダー・残業計算・手動残業・各手当・保存キー・Drive/Apps Script連携を維持
 - PWAキャッシュのバージョン更新
+-->
+<script>
+(function(){
+'use strict';
+var draftsKey='inputDateDraftsV1',historyKey='recordEditHistoryV1';
+var activeDate=document.getElementById('inputDate').value,busy=false,saving=false,wrote=false;
+var baseline='',loadedRecord=null,lastToday=getLocalDateStr();
+var ids=['startTime','endTime','distance','distance1','distance2','distance3','longDistancePay','jobMemo'];
+function read(key,fallback){var raw=devGetItem(key);return raw?JSON.parse(raw):fallback;}
+function clone(x){return JSON.parse(JSON.stringify(x));}
+function recordForDate(date){return getRecords().find(function(r){return r.date===date;})||null;}
+function capture(){var fields={};ids.forEach(function(id){fields[id]=document.getElementById(id).value;});return {date:activeDate,id:editingId,fields:fields,jobs:selectedJobs.slice(),toxic:toxicCount,trailer:trailerOn,segments:getFormDistanceSegments(),time:clone(timeState),ot:clone(otState)};}
+function signature(){return JSON.stringify(capture());}
+function remember(){baseline=signature();loadedRecord=clone(editingId?getRecords().find(function(r){return String(r.id)===String(editingId);})||null:null);}
+function label(){
+ var el=document.getElementById('inputDateBanner'),today=getLocalDateStr(),date=activeDate;
+ var d=new Date(date+'T12:00:00');
+ var now=new Date();document.getElementById('headerDate').textContent=now.getFullYear()+'年'+(now.getMonth()+1)+'月'+now.getDate()+'日（'+'日月火水木金土'[now.getDay()]+'）';
+ el.textContent=(date?date.replace(/-/g,'/')+'（'+'日月火水木金土'[d.getDay()]+'）':'日付未選択')+' · '+(date===today?'今日':'今日以外')+' · '+(editingId?'保存済み記録を編集中':'新規入力');
+ el.style.color=date===today?'var(--accent)':'var(--red)';
+ document.getElementById('inputTodayButton').textContent=recordForDate(today)?'📅 今日の記録を開く':'📅 今日を入力';
+}
+function persist(){
+ if(busy||!activeDate)return true;
+ try{var snap=capture(),data=read(draftsKey,{});if(JSON.stringify(snap)!==baseline){data[activeDate]={snapshot:snap,base:loadedRecord,at:new Date().toISOString()};devSetItem(draftsKey,JSON.stringify(data));document.getElementById('inputDraftStatus').textContent='下書き保存済み（記録への保存は保存ボタン）';}label();return true;}
+ catch(e){document.getElementById('inputDraftStatus').textContent='⚠ 下書きを保存できません。空き容量を確認してください';return false;}
+}
+function restoreDraft(d){
+ var x=d.snapshot,f=x.fields;
+ var r={id:x.id,date:x.date,jobs:x.jobs,startTime:f.startTime,endTime:f.endTime,overtime:0,distance:parseFloat(f.distance)||0,distanceSegments:x.segments,longDistancePay:parseInt(f.longDistancePay)||0,toxicCount:x.toxic,trailerOn:x.trailer,jobMemo:f.jobMemo};
+ originalLoad(r);editingId=x.id;ids.forEach(function(id){document.getElementById(id).value=f[id]||'';});
+ ['start','end'].forEach(function(which){
+  clearTimePicker(which);var t=x.time[which];timeState[which]=clone(t);
+  if(t.h!==null){var hb=document.getElementById(which+'H'+t.h);if(hb)hb.classList.add('selected');}
+  var opts=which==='start'?[0,30]:[0,15,30,45],buttons=document.getElementById(which+'MinBtns').querySelectorAll('.time-btn');
+  if(t.m!==null&&buttons[opts.indexOf(t.m)])buttons[opts.indexOf(t.m)].classList.add('selected');
+  document.getElementById(which+'TimeDisplay').textContent=(t.h===null?'--':String(t.h).padStart(2,'0'))+':'+(t.m===null?'--':String(t.m).padStart(2,'0'));
+  document.getElementById(which+'Time').value=f[which+'Time']||'';
+ });
+ setOvertimePicker((x.ot.h||0)+(x.ot.m||0)/60);otState=clone(x.ot);updateOvertimeDisplay();
+ loadedRecord=d.base||null;updateInputProgress();document.getElementById('inputDraftStatus').textContent='下書きを復元しました（未保存）';
+}
+var originalLoad=window.loadRecordToForm,originalClear=window.clearFormForNewDate;
+function openDate(date){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){document.getElementById('inputDate').value=activeDate;return;}
+ if(!persist()){document.getElementById('inputDate').value=activeDate;showToast('下書きを保存できないため日付変更を中止しました',true);return;}
+ busy=true;
+ try{activeDate=date;document.getElementById('inputDate').value=date;originalClear(date);var r=recordForDate(date);if(r)originalLoad(r);remember();document.getElementById('inputDraftStatus').textContent='';var draft=read(draftsKey,{})[date];if(draft&&draft.snapshot&&draft.snapshot.date===date)restoreDraft(draft);label();showTab('input');}
+ catch(e){showToast('下書きの読込に失敗しました。保存済み記録は変更していません',true);}finally{busy=false;}
+}
+window.loadRecordToForm=function(r){if(busy)return originalLoad(r);openDate(r.date);};
+window.clearFormForNewDate=function(date){if(busy)return originalClear(date);openDate(date);};
+window.goToInput=function(date){openDate(date);window.scrollTo({top:0,behavior:'smooth'});};
+window.editFromModal=function(){var r=getRecords().find(function(x){return String(x.id)===String(activeModal);});if(r){closeModalDirect();openDate(r.date);}};
+var dateEl=document.getElementById('inputDate');dateEl.removeEventListener('change',onDateChange);
+window.onDateChange=function(){openDate(this.value);};dateEl.addEventListener('change',onDateChange);
+window.changeInputDateBy=function(days){var d=new Date(activeDate+'T12:00:00');d.setDate(d.getDate()+days);openDate(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'));};
+window.openTodayInput=function(){openDate(getLocalDateStr());};
+var originalSaveRecords=window.saveRecords;
+window.saveRecords=function(records){
+ if(saving){var old=editingId?getRecords().find(function(r){return String(r.id)===String(editingId);}):null;if(old){var history=read(historyKey,[]);history.unshift({at:new Date().toISOString(),record:clone(old)});devSetItem(historyKey,JSON.stringify(history.slice(0,100)));}}
+ var result=originalSaveRecords.apply(this,arguments);if(saving)wrote=true;return result;
+};
+var originalSave=window.saveRecord;
+window.saveRecord=function(){
+ if(document.getElementById('inputDate').value!==activeDate){showToast('日付が切り替わっています。入力日を選び直してください',true);return false;}
+ if(!activeDate)return false;
+ var old=editingId?getRecords().find(function(r){return String(r.id)===String(editingId);}):null;
+ if(editingId&&(!old||old.date!==activeDate)){showToast('編集元の記録が変わっています。下書きを残して日付を開き直してください',true);persist();return false;}
+ if(!editingId&&recordForDate(activeDate)){showToast('この日の記録が既にあります。下書きを残して日付を開き直してください',true);persist();return false;}
+ if(old&&loadedRecord&&JSON.stringify(old)!==JSON.stringify(loadedRecord)){showToast('他の画面などで記録が更新されています。下書きを残して開き直してください',true);persist();return false;}
+ if(activeDate!==getLocalDateStr()&&!confirm(activeDate.replace(/-/g,'/')+'の記録として保存しますか？\n今日の日付ではありません。'))return false;
+ if(!persist())return false;
+ saving=true;busy=true;wrote=false;
+ try{originalSave.apply(this,arguments);if(!wrote)return false;
+ var r=recordForDate(activeDate);if(r){document.getElementById('inputDate').value=activeDate;originalLoad(r);}remember();
+ var data=read(draftsKey,{});delete data[activeDate];devSetItem(draftsKey,JSON.stringify(data));document.getElementById('inputDraftStatus').textContent='記録に保存済み';renderRecords();renderStats();label();return true;
+ }catch(e){showToast('保存処理を完了できませんでした。下書きは残しています',true);return false;}finally{saving=false;busy=false;}
+};
+window.saveRecordAndClose=function(id){if(saveRecord()&&id)closeInputAccordion(id);};
+window.saveRecordAndMoveNext=function(id){if(saveRecord()){if(id)closeInputAccordion(id);setTimeout(openOnlyNextRequiredAccordion,120);}};
+window.showInputRecovery=function(){
+ persist();var el=document.getElementById('inputRecoveryList');el.textContent='';
+ function button(text,action){var b=document.createElement('button');b.type='button';b.className='copy-btn';b.style.margin='4px 0';b.textContent=text;b.onclick=action;el.appendChild(b);}
+ try{var drafts=read(draftsKey,{});Object.keys(drafts).sort().reverse().forEach(function(date){button('📝 '+date+' の下書きを開く',function(){openDate(date);});});
+ read(historyKey,[]).forEach(function(entry){var r=entry.record;button('↩ '+r.date+' 変更前 '+new Date(entry.at).toLocaleString()+' ／ '+(r.startTime||'')+'〜'+(r.endTime||'')+' ／ '+(r.jobMemo||''),function(){
+ if(!confirm(r.date+'の変更前の内容を入力欄に戻します。確認して保存ボタンを押すまで記録は変更しません。'))return;
+ if(!persist())return;busy=true;try{activeDate=r.date;document.getElementById('inputDate').value=r.date;originalClear(r.date);var current=recordForDate(r.date);originalLoad(Object.assign({},r,{id:current?current.id:null}));remember();baseline='';}finally{busy=false;}persist();label();showTab('input');showToast('変更前の内容を復元しました。確認して保存してください');
+ });});if(!el.childNodes.length)el.textContent='下書き・変更履歴はまだありません。';}catch(e){el.textContent='履歴を読み込めませんでした。';}
+};
+remember();try{var initial=read(draftsKey,{})[activeDate];if(initial){busy=true;try{restoreDraft(initial);}finally{busy=false;}}}catch(e){document.getElementById('inputDraftStatus').textContent='⚠ 下書きを読み込めません。保存済み記録は変更していません';}label();
+['input','change','click'].forEach(function(event){document.getElementById('page-input').addEventListener(event,function(){setTimeout(persist,0);});});
+window.addEventListener('pagehide',persist);
+document.addEventListener('visibilitychange',function(){persist();if(!document.hidden){var today=getLocalDateStr();if(today!==lastToday){lastToday=today;showToast('日付が変わりました。「今日を入力」から今日の記録を開けます');}label();}});
+window.addEventListener('pageshow',label);
+})();
+
+</script>
+<!--
+変更履歴 2026/12/18 PROD v2026.12.18.1
+- 入力日・今日以外・編集状態を明示、「今日を入力」ボタン追加
+- 日付別の端末下書き自動保存・再開・一覧、変更前の記録100件の復元入力
+- 今日以外の保存確認、別日上書き・同日重複・編集元変更検知、保存中止時の画面遷移防止
+- 入力画面の横スワイプ日付変更を廃止。日付跨ぎでは入力内容と日付を維持
+- 保存キー・既存記録・残業/手当・会社休日・Drive/Apps Script・PWA識別IDを維持
 -->
 </body>
 </html>
