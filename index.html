@@ -11,10 +11,10 @@
 <meta name="application-name" content="運転日報">
 <title>🚛 運転日報</title>
 <meta name="apple-mobile-web-app-title" content="運転日報">
-<meta name="application-version" content="2026.12.18.1">
+<meta name="application-version" content="2026.12.19.1">
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
-<!-- latest: PROD complete integrated PWA build 2026.12.18.1 -->
+<!-- latest: PROD complete integrated PWA build 2026.12.19.1 -->
 <link rel="manifest" href="./manifest.webmanifest?v=2026.11.09.2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
@@ -139,7 +139,7 @@ input[type=number]{-moz-appearance:textfield}
     <span id="appConnectionStatus">接続確認中…</span>
     <span id="appLocalSaveStatus">端末保存確認中…</span>
     <span id="appDriveSaveStatus">Drive保存確認中…</span>
-    <span id="appPwaStatus">v2026.12.18.1</span>
+    <span id="appPwaStatus">v2026.12.19.1</span>
   </div>
 </div>
 <div class="tabs">
@@ -761,15 +761,19 @@ function getEarliestLeaveMonth(){var keys=getLeaveKnownMonthKeys();return keys.l
 function isHolidayLike(dateStr){return isHolidayWorkDate(dateStr);}
 function getWorkHoursNum(r){if(!r||!r.startTime||!r.endTime)return 0;var sh=parseInt(r.startTime.split(':')[0]),sm=parseInt(r.startTime.split(':')[1]),eh=parseInt(r.endTime.split(':')[0]),em=parseInt(r.endTime.split(':')[1]);var mins=(eh*60+em)-(sh*60+sm);if(mins<0)mins+=24*60;return Math.round((mins/60)*100)/100;}
 function calcSundayBreakHours(workH){
-  workH=parseFloat(workH)||0;
+  workH=Math.max(0,parseFloat(workH)||0);
   if(workH<=4)return 0;
-  // Sunday: a six-hour recorded span includes the 30-minute break.
-  if(workH<=6)return 0.5;
-  if(workH<=8.25)return 1;
-  var extra=Math.floor((workH-8.25)/4)*0.5;
-  return Math.round((1+extra)*100)/100;
+  if(workH<=5.75)return 0.5;
+  if(workH<12.25)return 1;
+  return 1.5;
 }
-function calcSundayAllowanceHours(r){var workH=getWorkHoursNum(r);var breakH=calcSundayBreakHours(workH);return Math.max(0,Math.round((workH-breakH)*100)/100);}
+function calcSundayAllowanceHours(r){
+  var workH=getWorkHoursNum(r),hours=workH-calcSundayBreakHours(workH);
+  if(workH>4&&workH<=5.75)hours=Math.max(4,hours);
+  else if(workH>5.75&&workH<12.25)hours=Math.max(5.25,hours);
+  else if(workH>=12.25)hours=Math.max(11,hours);
+  return Math.max(0,Math.round(hours*100)/100);
+}
 
 
 function isLongDistanceRecord(r){return !!(r&&(r.jobs||[]).includes('長距離'));}
@@ -786,7 +790,7 @@ function findFareForRecord(r){
   }).sort(function(a,b){return normalizeFareCompareText(b.name).length-normalizeFareCompareText(a.name).length;});
   return matches[0]||null;
 }
-function calcClockOvertimeHours(actualEnd,scheduledEnd){
+function getClockEndOverrunMinutes(actualEnd,scheduledEnd){
   if(!actualEnd||!scheduledEnd)return 0;
   var ap=actualEnd.split(':'),sp=scheduledEnd.split(':');
   var actual=parseInt(ap[0],10)*60+parseInt(ap[1],10);
@@ -795,8 +799,9 @@ function calcClockOvertimeHours(actualEnd,scheduledEnd){
   var diff=actual-scheduled;
   if(diff<-720)diff+=1440;
   if(diff>720)diff-=1440;
-  return Math.max(0,Math.floor(diff/15)*0.25);
+  return Math.max(0,diff);
 }
+function calcClockOvertimeHours(actualEnd,scheduledEnd){return Math.floor(getClockEndOverrunMinutes(actualEnd,scheduledEnd)/15)*0.25;}
 function calcLongDistanceOvertimeHours(r){
   if(!isLongDistanceRecord(r))return 0;
   var fare=findFareForRecord(r);
@@ -834,12 +839,26 @@ function isSaturdayOrHolidayRecordDate(dateStr){
   // 白土曜は通常出勤日。青土曜・祝日・手動会社休日のみ休日扱い。
   return !!(dateStr&&(isBlueSaturday(dateStr)||isCompanyHolidayOrNationalHoliday(dateStr)));
 }
+// 会社公式早見表の4区分で、代休対象日の早出・終業後残業を計算。
+// 平日の既存計算は変更しない。対象外の出勤時刻は従来の平日計算に従う。
+function calcDaikyuDayOvertimeHours(r){
+  var parts=r.startTime.split(':'),start=parseInt(parts[0],10)*60+parseInt(parts[1],10);
+  var endParts=r.endTime.split(':'),end=parseInt(endParts[0],10)*60+parseInt(endParts[1],10);
+  if(!isFinite(start)||!isFinite(end))return 0;
+  var base=start<=360?360:start<=480?480:start<=600?600:start<=780?780:null;
+  if(base===null)return calcNormalOvertimeHoursFromRecord(r);
+  if(end<start)end+=1440;
+  var early=Math.floor(Math.max(0,base-start)/15)*15;
+  var post=Math.floor(Math.max(0,end-(base+495))/15)*15;
+  var credited=post>240?Math.max(240,post-30):post;
+  return Math.round((early+credited)/15)*0.25;
+}
 function calcSaturdayHolidayOvertimeHours(r){
-  if(!r||!r.date||new Date(r.date).getDay()===0||!isSaturdayOrHolidayRecordDate(r.date))return 0;
+  if(!r||!r.date||!r.startTime||!r.endTime||isSundayRecord(r)||!isSaturdayOrHolidayRecordDate(r.date))return 0;
   var workH=getWorkHoursNum(r);
-  if(workH<=0)return 0;
-  if(workH<8.25)return Math.floor(workH*4)/4;
-  return Math.max(0,Math.floor((workH-8.25)*4)/4);
+  if(workH<=4)return Math.max(0,Math.floor(workH*4)/4);
+  if(workH<=5)return Math.max(4,Math.floor((workH-0.5)*4)/4);
+  return calcDaikyuDayOvertimeHours(r);
 }
 
 function isSundayRecord(r){return r&&r.date&&new Date(r.date).getDay()===0;}
@@ -872,9 +891,8 @@ function calcEffectiveOvertimeHours(r){
   return calcNormalOvertimeHoursFromRecord(r);
 }
 function getSundayAwareOvertimeHours(r){
-  if(r&&r.startTime&&r.endTime&&isSundayRecord(r)&&!isLongDistanceRecord(r)&&!isHalfLeaveRecord(r)&&!isRestRecord(r)){
-    return calcEffectiveOvertimeHours(r);
-  }
+  // Editor and spreadsheet use the same calculation as calendar/details/totals.
+  if(r&&r.startTime&&r.endTime)return calcEffectiveOvertimeHours(r);
   return Math.max(0,parseFloat(r&&r.overtime)||0);
 }
 function isHolidayAllowanceRecord(r){
@@ -884,10 +902,30 @@ function isHolidayAllowanceRecord(r){
 function isRestRecord(r){return r&&(r.jobs||[]).includes('休み');}
 function isHalfLeaveRecord(r){return r&&(r.jobs||[]).includes('半日有給');}
 function earnsDaikyuRecord(r){
-  if(!r||isRestRecord(r)||!r.date)return false;
-  var dow=new Date(r.date).getDay();
-  if(dow===0&&isLongDistanceRecord(r))return true;
-  return (isBlueSaturday(r.date)||isCompanyHolidayOrNationalHoliday(r.date))&&dow!==0&&getWorkHoursNum(r)>=8.25;
+  if(!r||isRestRecord(r)||isHalfLeaveRecord(r)||!r.date||!r.startTime||!r.endTime)return false;
+  if(isSundayRecord(r)){
+    if(!isLongDistanceRecord(r))return false;
+    var scheduled=getLongDistanceScheduledEnd(r);
+    // No automatic leave credit without a known scheduled end.
+    return !!scheduled&&getClockEndOverrunMinutes(r.endTime,scheduled)===0;
+  }
+  return isSaturdayOrHolidayRecordDate(r.date)&&getWorkHoursNum(r)>5;
+}
+function getOvertimeRuleNote(r){
+  if(!r||isRestRecord(r)||isHalfLeaveRecord(r)||!r.startTime||!r.endTime)return '';
+  var text='',work=getWorkHoursNum(r);
+  if(isLongDistanceRecord(r)){
+    text='長距離・設定終業 '+(getLongDistanceScheduledEnd(r)||'未設定');
+    if(isSundayRecord(r))text+='／'+(earnsDaikyuRecord(r)?'代休1日・残業なし':getLongDistanceScheduledEnd(r)?'設定超過分のみ残業・代休なし':'設定を確認してください（代休未判定）');
+  }else if(isSundayRecord(r)){
+    var base=work-calcSundayBreakHours(work);
+    text='日報 '+formatHour(work)+'h − 休憩 '+formatHour(calcSundayBreakHours(work))+'h'+(calcSundayAllowanceHours(r)>base?'（下限補正）':'')+'／代休なし';
+  }else if(isSaturdayOrHolidayRecordDate(r.date)){
+    if(work>5)text='日報5h超：代休1日＋会社早見表の早出・残業';
+    else text='日報 '+formatHour(work)+'h − 休憩 '+(work>4?'0.5':'0')+'h'+(work>4&&work<4.5?'（下限4h）':'')+'／代休なし';
+  }
+  if(r.overtimeManual===true)text+='／残業は手動保存値を優先';
+  return text;
 }
 function calcLeaveMonthByKey(ms,st){
   var records=getRecords().filter(function(r){return r.date&&r.date.startsWith(ms);});
@@ -896,7 +934,7 @@ function calcLeaveMonthByKey(ms,st){
     if(isRestRecord(r))restDays+=1;
     if(isHalfLeaveRecord(r)){halfCount+=1;halfDays+=0.5;}
     if(earnsDaikyuRecord(r))earned+=1;
-    else if(r&&!isRestRecord(r)&&isHolidayLike(r.date)&&r.startTime&&r.endTime&&getWorkHoursNum(r)<8.25)shortHoliday+=1;
+    else if(r&&!isRestRecord(r)&&!isHalfLeaveRecord(r)&&!isLongDistanceRecord(r)&&isHolidayLike(r.date)&&r.startTime&&r.endTime)shortHoliday+=1;
   });
   var availableDaikyu=st.daikyu+earned;
   var usedDaikyu=Math.min(restDays,availableDaikyu);
@@ -1014,8 +1052,8 @@ function renderLeavePanel(){
   if(yearLabel)yearLabel.textContent=currentYear+'年：アプリを使い始める前に取得した回数を入力';
 
   var warn=hy.remain<=0?' <span style="color:var(--red);font-weight:700;">上限です</span>':'';
-  var html='📋 今月内訳<br>🏠 休み '+fmtLeave(c.restDays)+'日（代休消化 '+fmtLeave(c.usedDaikyu)+'日 / 有給消化 '+fmtLeave(c.usedYukyu)+'日）<br>🌴 半日有給 '+c.halfCount+'回 = '+fmtLeave(c.halfDays)+'日<br>🔄 代休発生 '+fmtLeave(c.earned)+'日（祝日・青土曜で8.25h以上／日曜長距離）';
-  if(c.shortHoliday>0)html+='<br>⏰ 休日短時間出勤 '+c.shortHoliday+'日（代休なし・全て残業扱い）';
+  var html='📋 今月内訳<br>🏠 休み '+fmtLeave(c.restDays)+'日（代休消化 '+fmtLeave(c.usedDaikyu)+'日 / 有給消化 '+fmtLeave(c.usedYukyu)+'日）<br>🌴 半日有給 '+c.halfCount+'回 = '+fmtLeave(c.halfDays)+'日<br>🔄 代休発生 '+fmtLeave(c.earned)+'日（会社休日・祝日・青土曜で日報5h超／日曜長距離は設定終業以内）';
+  if(c.shortHoliday>0)html+='<br>⏰ 休日の全時間残業対象 '+c.shortHoliday+'日（代休なし・休憩控除と下限補正後の時間）';
   html+='<br><br>📅 '+currentYear+'年 半日有給：手入力 '+hy.manualUsed+'回 ＋ アプリ記録 '+hy.appUsed+'回 = '+hy.used+' / 12回　残り '+hy.remain+'回'+warn;
   html+='<br><br>計算：有給 '+fmtLeave(c.startYukyu)+' - '+fmtLeave(c.usedYukyu)+' - '+fmtLeave(c.halfDays)+' = '+fmtLeave(c.currentYukyu)+' / 代休 '+fmtLeave(c.startDaikyu)+' + '+fmtLeave(c.earned)+' - '+fmtLeave(c.usedDaikyu)+' = '+fmtLeave(c.currentDaikyu);
   document.getElementById('leaveBreakdown').innerHTML=html;
@@ -1358,7 +1396,7 @@ function renderMonthOvertimeSummary(monthRecords){
 function recordCardHtml(r){var d=new Date(r.date),wd=['日','月','火','水','木','金','土'][d.getDay()],dc=getDateColor(r.date,d.getDay()),jobs=r.jobs||[],je=jobs.map(function(j){return JOB_EMOJI[j]||''}).join(''),cardCls='record-card'+(jobs.includes('休み')?' rest-day':jobs.includes('半日有給')?' half-paid-day':'');var tp=r.toxicPay||((r.toxicCount||0)*2500),dp=calcRecordDistPay(r),total=tp+(r.trailerPay||0)+dp;return '<div class="'+cardCls+'" onclick="showModal('+r.id+')"><div class="record-top"><div class="record-date" style="'+dc+'">'+r.date.replace(/-/g,'/')+'（'+wd+'）</div><div>'+je+'</div></div>'+(jobs.includes('休み')?'<div style="font-size:13px;color:var(--green);font-weight:700;margin-top:4px;">🏠 休み</div>':'')+(jobs.includes('半日有給')?'<div style="font-size:13px;color:#6b9b00;font-weight:700;margin-top:4px;">🌴 半日有給</div>':'')+(r.jobMemo?'<div style="font-size:12px;color:var(--muted);margin-top:4px;">📝 '+escapeHtml(formatJobMemoText(r.jobMemo))+'</div>':'')+(total>0?'<div style="margin-top:6px;"><span class="badge">💰 '+total.toLocaleString()+'円</span></div>':'')+'</div>'}
 function changeMonth(d){currentMonth+=d;if(currentMonth>11){currentMonth=0;currentYear++}if(currentMonth<0){currentMonth=11;currentYear--}renderRecords();}
 function changeStatsMonth(d){statsMonth+=d;if(statsMonth>11){statsMonth=0;statsYear++}if(statsMonth<0){statsMonth=11;statsYear--}renderStats();}
-function renderStats(){var ms=statsYear+'-'+String(statsMonth+1).padStart(2,'0');document.getElementById('statsMonthLabel').textContent=statsYear+'年'+(statsMonth+1)+'月';var records=getRecords().filter(function(r){return r.date&&r.date.startsWith(ms)});var totalDays=records.length,totalKm=0,totalAllowanceKm=0,twoManActualKm=0,twoManAllowanceKm=0,twoManDays=0,totalPay=0,totalLD=0,totalTox=0,totalTr=0,totalDP=0,trDays=0,totalOTPay=0,totalHolidayPay=0,totalOTHours=0,totalHolidayHours=0;records.forEach(function(r){totalKm+=r.distance||0;totalAllowanceKm+=getAllowanceDistance(r);if(isTwoManRecord(r)){twoManDays++;twoManActualKm+=parseFloat(r.distance)||0;twoManAllowanceKm+=getAllowanceDistance(r);}var ot=calcEffectiveOvertimeHours(r),tp=r.toxicPay||((r.toxicCount||0)*2500),trp=r.trailerPay||0,dp=calcRecordDistPay(r),lp=r.longDistancePay||0;totalTox+=tp;totalTr+=trp;totalDP+=dp;totalLD+=lp;totalPay+=tp+trp+dp;if(r.trailerOn)trDays++;if(ot>0){var isHol=isHolidayAllowanceRecord(r),rate=getRateForRecord(r);if(isHol){totalHolidayHours=Math.round((totalHolidayHours+ot)*100)/100;totalHolidayPay+=Math.round(ot*rate.holidayRate)}else{totalOTHours=Math.round((totalOTHours+ot)*100)/100;totalOTPay+=Math.round(ot*rate.otRate)}}});var sortedRecords=records.slice().sort(function(a,b){return a.date.localeCompare(b.date)});var ldRows='';sortedRecords.filter(function(r){return (r.longDistancePay||0)>0}).forEach(function(r){var d=new Date(r.date),wd=['日','月','火','水','木','金','土'][d.getDay()];ldRows+='<div class="modal-row"><span class="modal-row-label" style="font-size:12px;">'+r.date.replace(/-/g,'/')+'('+wd+') '+escapeHtml(formatJobMemoText(r.jobMemo||''))+'</span><span style="font-size:12px;">'+r.longDistancePay.toLocaleString()+' 円</span></div>'});if(!ldRows)ldRows='<div style="font-size:12px;color:var(--muted);text-align:center;padding:8px;">なし</div>';var wmRows='';sortedRecords.filter(function(r){var tp=r.toxicPay||((r.toxicCount||0)*2500),trp=r.trailerPay||0,dp=calcRecordDistPay(r);return tp+trp+dp>0}).forEach(function(r){var d=new Date(r.date),wd=['日','月','火','水','木','金','土'][d.getDay()],tp=r.toxicPay||((r.toxicCount||0)*2500),trp=r.trailerPay||0,dp=calcRecordDistPay(r),details=[];if(tp>0)details.push('毒 '+tp.toLocaleString()+'円');if(trp>0)details.push('トレーラー '+trp.toLocaleString()+'円');if(dp>0)details.push('距離 '+dp.toLocaleString()+'円');wmRows+='<div style="padding:6px 0;border-bottom:1px solid var(--border);"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;"><span style="color:var(--muted);">'+r.date.replace(/-/g,'/')+'('+wd+')</span><span style="font-weight:700;">'+(tp+trp+dp).toLocaleString()+' 円</span></div><div style="font-size:11px;color:var(--muted);">'+details.join('　')+'</div></div>'});if(!wmRows)wmRows='<div style="font-size:12px;color:var(--muted);text-align:center;padding:8px;">なし</div>';var otRows='';sortedRecords.filter(function(r){return calcEffectiveOvertimeHours(r)>0}).forEach(function(r){var d=new Date(r.date),wd=['日','月','火','水','木','金','土'][d.getDay()],rawWork=getWorkHoursNum(r),ot=calcEffectiveOvertimeHours(r),isHol=isHolidayAllowanceRecord(r),kind=isHol?'🌅 休日':'⏰ 時間外',rate=getRateForRecord(r),usedRate=isHol?rate.holidayRate:rate.otRate,pay=Math.round(ot*usedRate),breakNote=isLongDistanceRecord(r)?' 設定終業'+(getLongDistanceScheduledEnd(r)||'未設定'):(isSundayRecord(r)?' 実働'+formatHour(rawWork)+'h-休憩'+formatHour(calcSundayBreakHours(rawWork))+'h':'');otRows+='<div class="modal-row"><span class="modal-row-label" style="font-size:12px;">'+r.date.replace(/-/g,'/')+'('+wd+') '+kind+' @'+usedRate+breakNote+'</span><span style="font-size:12px;">'+ot+'h　'+pay.toLocaleString()+'円</span></div>'});if(!otRows)otRows='<div style="font-size:12px;color:var(--muted);text-align:center;padding:8px;">なし</div>';var otHStr=formatHour(totalOTHours),holHStr=formatHour(totalHolidayHours),totalOTH=Math.round((totalOTHours+totalHolidayHours)*100)/100,totalOTHStr=formatHour(totalOTH);document.getElementById('statsGrid').innerHTML='<div class="stat-card"><div class="stat-label">出勤日数</div><div class="stat-value">'+totalDays+'<span class="stat-unit"> 日</span></div></div><div class="stat-card"><div class="stat-label">総走行距離</div><div class="stat-value">'+totalKm.toLocaleString()+'<span class="stat-unit"> km</span></div>'+(twoManDays?'<div style="font-size:11px;color:var(--muted);margin-top:7px;line-height:1.6;">👥 ツーマン実走行 '+twoManActualKm.toLocaleString()+'km<br>👥 ツーマン手当対象 '+twoManAllowanceKm.toLocaleString()+'km<br><b style="color:var(--accent);">🛣️ 全体の手当対象 '+totalAllowanceKm.toLocaleString()+'km</b><br>※ ツーマン分のみ日ごとに合算して半分・端数切り捨て。ワンマン分は通常計算</div>':'')+'</div><div class="stat-card" style="grid-column:span 2;" onclick="toggleAccordion(this)" data-id="ldAccordion"><div class="accordion-toggle" id="ldAccordionToggle"><div><div class="stat-label">🛌 長距離手当合計</div><div class="stat-value">'+totalLD.toLocaleString()+'<span class="stat-unit"> 円</span></div></div><span class="arrow">▼</span></div><div class="accordion-body" id="ldAccordion">'+ldRows+'</div></div><div class="stat-card" style="grid-column:span 2;" onclick="toggleAccordion(this)" data-id="wmAccordion"><div class="accordion-toggle" id="wmAccordionToggle"><div><div class="stat-label">💰 ワンマン手当</div><div class="stat-value" style="font-size:17px;">'+totalPay.toLocaleString()+'<span class="stat-unit"> 円</span></div></div><span class="arrow">▼</span></div><div class="accordion-body" id="wmAccordion">'+wmRows+'</div></div><div class="stat-card" style="grid-column:span 2;" onclick="toggleAccordion(this)" data-id="otAccordion"><div class="accordion-toggle" id="otAccordionToggle"><div><div class="stat-label">⏰ 残業時間</div><div style="display:flex;gap:12px;margin-top:4px;flex-wrap:wrap;"><span style="font-size:11px;color:var(--muted);">時間外 '+otHStr+'h</span><span style="font-size:11px;color:var(--muted);">休日 '+holHStr+'h</span><span style="font-size:11px;font-weight:700;">合計 '+totalOTHStr+'h / '+(totalOTPay+totalHolidayPay).toLocaleString()+'円</span></div></div><span class="arrow">▼</span></div><div class="accordion-body" id="otAccordion">'+otRows+'</div></div>';var header='日付\t仕事\t出勤\t退勤\t実働\t残業\t走行km\t長距離手当\t毒手当\tトレーラー手当\tワンマン手当\t時間外単価\t休日単価\tメモ';var rows=sortedRecords.map(function(r){var wh=calcWorkHours(r.startTime,r.endTime)||'',tp=r.toxicPay||((r.toxicCount||0)*2500),trp=r.trailerPay||0,dp=calcRecordDistPay(r),rate=getRateForRecord(r);return[r.date,(r.jobs||[]).map(function(j){return(JOB_EMOJI[j]||'')+(j==='横乗り'?'ツーマン':j)}).join('|'),r.startTime,r.endTime,wh?wh+'h':'',getSundayAwareOvertimeHours(r)>0?getSundayAwareOvertimeHours(r)+'h':'',r.distance||'',r.longDistancePay||'',tp||'',trp||'',tp+trp+dp||'',rate.otRate,rate.holidayRate,formatJobMemoText(r.jobMemo||'')].join('\t')});document.getElementById('exportText').textContent=[header].concat(rows).join('\n');enhanceStatsLayout(totalOTPay,totalHolidayPay,totalOTHours,totalHolidayHours);}
+function renderStats(){var ms=statsYear+'-'+String(statsMonth+1).padStart(2,'0');document.getElementById('statsMonthLabel').textContent=statsYear+'年'+(statsMonth+1)+'月';var records=getRecords().filter(function(r){return r.date&&r.date.startsWith(ms)});var totalDays=records.length,totalKm=0,totalAllowanceKm=0,twoManActualKm=0,twoManAllowanceKm=0,twoManDays=0,totalPay=0,totalLD=0,totalTox=0,totalTr=0,totalDP=0,trDays=0,totalOTPay=0,totalHolidayPay=0,totalOTHours=0,totalHolidayHours=0;records.forEach(function(r){totalKm+=r.distance||0;totalAllowanceKm+=getAllowanceDistance(r);if(isTwoManRecord(r)){twoManDays++;twoManActualKm+=parseFloat(r.distance)||0;twoManAllowanceKm+=getAllowanceDistance(r);}var ot=calcEffectiveOvertimeHours(r),tp=r.toxicPay||((r.toxicCount||0)*2500),trp=r.trailerPay||0,dp=calcRecordDistPay(r),lp=r.longDistancePay||0;totalTox+=tp;totalTr+=trp;totalDP+=dp;totalLD+=lp;totalPay+=tp+trp+dp;if(r.trailerOn)trDays++;if(ot>0){var isHol=isHolidayAllowanceRecord(r),rate=getRateForRecord(r);if(isHol){totalHolidayHours=Math.round((totalHolidayHours+ot)*100)/100;totalHolidayPay+=Math.round(ot*rate.holidayRate)}else{totalOTHours=Math.round((totalOTHours+ot)*100)/100;totalOTPay+=Math.round(ot*rate.otRate)}}});var sortedRecords=records.slice().sort(function(a,b){return a.date.localeCompare(b.date)});var ldRows='';sortedRecords.filter(function(r){return (r.longDistancePay||0)>0}).forEach(function(r){var d=new Date(r.date),wd=['日','月','火','水','木','金','土'][d.getDay()];ldRows+='<div class="modal-row"><span class="modal-row-label" style="font-size:12px;">'+r.date.replace(/-/g,'/')+'('+wd+') '+escapeHtml(formatJobMemoText(r.jobMemo||''))+'</span><span style="font-size:12px;">'+r.longDistancePay.toLocaleString()+' 円</span></div>'});if(!ldRows)ldRows='<div style="font-size:12px;color:var(--muted);text-align:center;padding:8px;">なし</div>';var wmRows='';sortedRecords.filter(function(r){var tp=r.toxicPay||((r.toxicCount||0)*2500),trp=r.trailerPay||0,dp=calcRecordDistPay(r);return tp+trp+dp>0}).forEach(function(r){var d=new Date(r.date),wd=['日','月','火','水','木','金','土'][d.getDay()],tp=r.toxicPay||((r.toxicCount||0)*2500),trp=r.trailerPay||0,dp=calcRecordDistPay(r),details=[];if(tp>0)details.push('毒 '+tp.toLocaleString()+'円');if(trp>0)details.push('トレーラー '+trp.toLocaleString()+'円');if(dp>0)details.push('距離 '+dp.toLocaleString()+'円');wmRows+='<div style="padding:6px 0;border-bottom:1px solid var(--border);"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;"><span style="color:var(--muted);">'+r.date.replace(/-/g,'/')+'('+wd+')</span><span style="font-weight:700;">'+(tp+trp+dp).toLocaleString()+' 円</span></div><div style="font-size:11px;color:var(--muted);">'+details.join('　')+'</div></div>'});if(!wmRows)wmRows='<div style="font-size:12px;color:var(--muted);text-align:center;padding:8px;">なし</div>';var otRows='';sortedRecords.filter(function(r){return calcEffectiveOvertimeHours(r)>0}).forEach(function(r){var d=new Date(r.date),wd=['日','月','火','水','木','金','土'][d.getDay()],rawWork=getWorkHoursNum(r),ot=calcEffectiveOvertimeHours(r),isHol=isHolidayAllowanceRecord(r),kind=isHol?'🌅 休日':'⏰ 時間外',rate=getRateForRecord(r),usedRate=isHol?rate.holidayRate:rate.otRate,pay=Math.round(ot*usedRate),breakNote=' '+escapeHtml(getOvertimeRuleNote(r));otRows+='<div class="modal-row"><span class="modal-row-label" style="font-size:12px;">'+r.date.replace(/-/g,'/')+'('+wd+') '+kind+' @'+usedRate+breakNote+'</span><span style="font-size:12px;">'+ot+'h　'+pay.toLocaleString()+'円</span></div>'});if(!otRows)otRows='<div style="font-size:12px;color:var(--muted);text-align:center;padding:8px;">なし</div>';var otHStr=formatHour(totalOTHours),holHStr=formatHour(totalHolidayHours),totalOTH=Math.round((totalOTHours+totalHolidayHours)*100)/100,totalOTHStr=formatHour(totalOTH);document.getElementById('statsGrid').innerHTML='<div class="stat-card"><div class="stat-label">出勤日数</div><div class="stat-value">'+totalDays+'<span class="stat-unit"> 日</span></div></div><div class="stat-card"><div class="stat-label">総走行距離</div><div class="stat-value">'+totalKm.toLocaleString()+'<span class="stat-unit"> km</span></div>'+(twoManDays?'<div style="font-size:11px;color:var(--muted);margin-top:7px;line-height:1.6;">👥 ツーマン実走行 '+twoManActualKm.toLocaleString()+'km<br>👥 ツーマン手当対象 '+twoManAllowanceKm.toLocaleString()+'km<br><b style="color:var(--accent);">🛣️ 全体の手当対象 '+totalAllowanceKm.toLocaleString()+'km</b><br>※ ツーマン分のみ日ごとに合算して半分・端数切り捨て。ワンマン分は通常計算</div>':'')+'</div><div class="stat-card" style="grid-column:span 2;" onclick="toggleAccordion(this)" data-id="ldAccordion"><div class="accordion-toggle" id="ldAccordionToggle"><div><div class="stat-label">🛌 長距離手当合計</div><div class="stat-value">'+totalLD.toLocaleString()+'<span class="stat-unit"> 円</span></div></div><span class="arrow">▼</span></div><div class="accordion-body" id="ldAccordion">'+ldRows+'</div></div><div class="stat-card" style="grid-column:span 2;" onclick="toggleAccordion(this)" data-id="wmAccordion"><div class="accordion-toggle" id="wmAccordionToggle"><div><div class="stat-label">💰 ワンマン手当</div><div class="stat-value" style="font-size:17px;">'+totalPay.toLocaleString()+'<span class="stat-unit"> 円</span></div></div><span class="arrow">▼</span></div><div class="accordion-body" id="wmAccordion">'+wmRows+'</div></div><div class="stat-card" style="grid-column:span 2;" onclick="toggleAccordion(this)" data-id="otAccordion"><div class="accordion-toggle" id="otAccordionToggle"><div><div class="stat-label">⏰ 残業時間</div><div style="display:flex;gap:12px;margin-top:4px;flex-wrap:wrap;"><span style="font-size:11px;color:var(--muted);">時間外 '+otHStr+'h</span><span style="font-size:11px;color:var(--muted);">休日 '+holHStr+'h</span><span style="font-size:11px;font-weight:700;">合計 '+totalOTHStr+'h / '+(totalOTPay+totalHolidayPay).toLocaleString()+'円</span></div></div><span class="arrow">▼</span></div><div class="accordion-body" id="otAccordion">'+otRows+'</div></div>';var header='日付\t仕事\t出勤\t退勤\t実働\t残業\t走行km\t長距離手当\t毒手当\tトレーラー手当\tワンマン手当\t時間外単価\t休日単価\tメモ';var rows=sortedRecords.map(function(r){var wh=calcWorkHours(r.startTime,r.endTime)||'',tp=r.toxicPay||((r.toxicCount||0)*2500),trp=r.trailerPay||0,dp=calcRecordDistPay(r),rate=getRateForRecord(r);return[r.date,(r.jobs||[]).map(function(j){return(JOB_EMOJI[j]||'')+(j==='横乗り'?'ツーマン':j)}).join('|'),r.startTime,r.endTime,wh?wh+'h':'',getSundayAwareOvertimeHours(r)>0?getSundayAwareOvertimeHours(r)+'h':'',r.distance||'',r.longDistancePay||'',tp||'',trp||'',tp+trp+dp||'',rate.otRate,rate.holidayRate,formatJobMemoText(r.jobMemo||'')].join('\t')});document.getElementById('exportText').textContent=[header].concat(rows).join('\n');enhanceStatsLayout(totalOTPay,totalHolidayPay,totalOTHours,totalHolidayHours);}
 
 function enhanceStatsLayout(totalOTPay,totalHolidayPay,totalOTHours,totalHolidayHours){
   var grid=document.getElementById('statsGrid');
@@ -1584,7 +1622,7 @@ function updateBackupStatus(){
   e.textContent=line1+'　／　'+line2;
 }
 
-function showModal(id){var r=getRecords().find(function(rec){return String(rec.id)===String(id)});if(!r)return;activeModal=r.id;deleteConfirmMode=false;var d=new Date(r.date),wd=['日','月','火','水','木','金','土'][d.getDay()];document.getElementById('modalTitle').textContent=r.date.replace(/-/g,'/')+'（'+wd+'） '+(r.jobs||[]).map(function(j){return JOB_EMOJI[j]||''}).join('');var tc=r.toxicCount||0,tp=r.toxicPay||(tc*2500),trp=r.trailerPay||0,dp=calcRecordDistPay(r),total=tp+trp+dp,rate=getRateForRecord(r),html='';if(r.startTime)html+='<div class="modal-row"><span class="modal-row-label">出勤</span><span>'+r.startTime+'</span></div>';if(r.endTime)html+='<div class="modal-row"><span class="modal-row-label">退勤</span><span>'+r.endTime+'</span></div>';var effectiveOt=calcEffectiveOvertimeHours(r);if(effectiveOt>0)html+='<div class="modal-row"><span class="modal-row-label">残業/休日対象</span><span>'+formatHour(effectiveOt)+'時間</span></div>';if(isSundayRecord(r)&&r.startTime&&r.endTime)html+='<div class="modal-row"><span class="modal-row-label">日曜休憩計算</span><span>実働 '+formatHour(getWorkHoursNum(r))+'h - 休憩 '+formatHour(calcSundayBreakHours(getWorkHoursNum(r)))+'h</span></div>';if(effectiveOt>0)html+='<div class="modal-row"><span class="modal-row-label">固定単価</span><span>時間外 '+rate.otRate.toLocaleString()+'円 / 休日 '+rate.holidayRate.toLocaleString()+'円</span></div>';if(r.distance>0)html+='<div class="modal-row"><span class="modal-row-label">走行距離</span><span>'+r.distance.toLocaleString()+' km</span></div>';if(isTwoManRecord(r))html+='<div class="modal-row" style="font-weight:700;color:var(--accent);"><span class="modal-row-label">👥 ツーマン手当対象距離</span><span>'+getAllowanceDistance(r).toLocaleString()+' km</span></div><div style="font-size:11px;color:var(--muted);padding:5px 0;">'+distanceCalculationText(r)+'・距離手当 '+dp.toLocaleString()+'円</div>';if(r.longDistancePay>0)html+='<div class="modal-row"><span class="modal-row-label">🛌 長距離手当</span><span>'+r.longDistancePay.toLocaleString()+' 円</span></div>';if(tp>0)html+='<div class="modal-row"><span class="modal-row-label">☠️ 毒手当（×'+tc+'）</span><span>'+tp.toLocaleString()+' 円</span></div>';if(trp>0)html+='<div class="modal-row"><span class="modal-row-label">🚜 トレーラー手当</span><span>'+trp.toLocaleString()+' 円</span></div>';if(dp>0)html+='<div class="modal-row"><span class="modal-row-label">🛣️ 走行距離手当</span><span>'+dp.toLocaleString()+' 円</span></div>';if(total>0)html+='<div class="modal-row" style="font-weight:700;"><span class="modal-row-label">💰 ワンマン手当</span><span style="color:var(--accent)">'+total.toLocaleString()+' 円</span></div>';if(r.jobMemo)html+='<div class="modal-row"><span class="modal-row-label">📝 仕事内容</span><span style="text-align:right;max-width:65%;">'+escapeHtml(formatJobMemoText(r.jobMemo))+'</span></div>';document.getElementById('modalContent').innerHTML=html;document.getElementById('modalOverlay').classList.add('open');}
+function showModal(id){var r=getRecords().find(function(rec){return String(rec.id)===String(id)});if(!r)return;activeModal=r.id;deleteConfirmMode=false;var d=new Date(r.date),wd=['日','月','火','水','木','金','土'][d.getDay()];document.getElementById('modalTitle').textContent=r.date.replace(/-/g,'/')+'（'+wd+'） '+(r.jobs||[]).map(function(j){return JOB_EMOJI[j]||''}).join('');var tc=r.toxicCount||0,tp=r.toxicPay||(tc*2500),trp=r.trailerPay||0,dp=calcRecordDistPay(r),total=tp+trp+dp,rate=getRateForRecord(r),html='';if(r.startTime)html+='<div class="modal-row"><span class="modal-row-label">出勤</span><span>'+r.startTime+'</span></div>';if(r.endTime)html+='<div class="modal-row"><span class="modal-row-label">退勤</span><span>'+r.endTime+'</span></div>';var effectiveOt=calcEffectiveOvertimeHours(r);if(effectiveOt>0)html+='<div class="modal-row"><span class="modal-row-label">残業/休日対象</span><span>'+formatHour(effectiveOt)+'時間</span></div>';if(getOvertimeRuleNote(r))html+='<div class="modal-row"><span class="modal-row-label">残業・代休の計算</span><span style="text-align:right;max-width:70%;">'+escapeHtml(getOvertimeRuleNote(r))+'</span></div>';if(effectiveOt>0)html+='<div class="modal-row"><span class="modal-row-label">固定単価</span><span>時間外 '+rate.otRate.toLocaleString()+'円 / 休日 '+rate.holidayRate.toLocaleString()+'円</span></div>';if(r.distance>0)html+='<div class="modal-row"><span class="modal-row-label">走行距離</span><span>'+r.distance.toLocaleString()+' km</span></div>';if(isTwoManRecord(r))html+='<div class="modal-row" style="font-weight:700;color:var(--accent);"><span class="modal-row-label">👥 ツーマン手当対象距離</span><span>'+getAllowanceDistance(r).toLocaleString()+' km</span></div><div style="font-size:11px;color:var(--muted);padding:5px 0;">'+distanceCalculationText(r)+'・距離手当 '+dp.toLocaleString()+'円</div>';if(r.longDistancePay>0)html+='<div class="modal-row"><span class="modal-row-label">🛌 長距離手当</span><span>'+r.longDistancePay.toLocaleString()+' 円</span></div>';if(tp>0)html+='<div class="modal-row"><span class="modal-row-label">☠️ 毒手当（×'+tc+'）</span><span>'+tp.toLocaleString()+' 円</span></div>';if(trp>0)html+='<div class="modal-row"><span class="modal-row-label">🚜 トレーラー手当</span><span>'+trp.toLocaleString()+' 円</span></div>';if(dp>0)html+='<div class="modal-row"><span class="modal-row-label">🛣️ 走行距離手当</span><span>'+dp.toLocaleString()+' 円</span></div>';if(total>0)html+='<div class="modal-row" style="font-weight:700;"><span class="modal-row-label">💰 ワンマン手当</span><span style="color:var(--accent)">'+total.toLocaleString()+' 円</span></div>';if(r.jobMemo)html+='<div class="modal-row"><span class="modal-row-label">📝 仕事内容</span><span style="text-align:right;max-width:65%;">'+escapeHtml(formatJobMemoText(r.jobMemo))+'</span></div>';document.getElementById('modalContent').innerHTML=html;document.getElementById('modalOverlay').classList.add('open');}
 function closeModal(e){if(e.target===document.getElementById('modalOverlay'))closeModalDirect();}
 function closeModalDirect(){document.getElementById('modalOverlay').classList.remove('open');activeModal=null;deleteConfirmMode=false;}
 function editFromModal(){var r=getRecords().find(function(rec){return String(rec.id)===String(activeModal)});if(!r)return;closeModalDirect();showTab('input');document.getElementById('inputDate').value=r.date;loadRecordToForm(r);}
@@ -2542,10 +2580,10 @@ var hist=jget('backupHistory',[]), gl=document.getElementById('backupGenerationL
 - バックアップ形式v7。Drive保存確認、残業・各種手当など既存機能を維持
 -->
 <script id="truckLogPwaIntegration">
-/* 運転日報 PWA 2026.12.18.1: display-only status; existing data keys stay unchanged. */
+/* 運転日報 PWA 2026.12.19.1: display-only status; existing data keys stay unchanged. */
 (function () {
   'use strict';
-  var VERSION = '2026.12.18.1';
+  var VERSION = '2026.12.19.1';
   var registration = null;
   var updateInFlight = null;
   var updateReady = false;
@@ -2984,6 +3022,16 @@ window.addEventListener('pageshow',label);
 - 今日以外の保存確認、別日上書き・同日重複・編集元変更検知、保存中止時の画面遷移防止
 - 入力画面の横スワイプ日付変更を廃止。日付跨ぎでは入力内容と日付を維持
 - 保存キー・既存記録・残業/手当・会社休日・Drive/Apps Script・PWA識別IDを維持
+-->
+<!--
+変更履歴 2026/12/19 PROD v2026.12.19.1
+- 休日の土曜・祝日・会社休日：日報4h以内は全時間残業、4h超〜5hは休憩0.5h控除・下限4h、5h超は代休1日＋会社公式早見表の早出・残業
+- 出勤日の土曜は平日扱いを維持。平日・半日有給・長距離の既存残業計算を維持
+- 日曜（長距離以外）：4h超〜5.75hは休憩0.5h・下限4h、6h〜12hは休憩1h・下限5.25h、12.25h以降は休憩1.5h・下限11h。以後の追加休憩なし、代休なし
+- 日曜長距離：設定終業以内は代休1日、設定超過時は超過分残業・代休なし。設定不明は代休自動付与を保留
+- 編集・表計算出力・カレンダー・集計で自動残業値を統一、手動保存値は維持。既存記録を一括書換えせず表示時に計算
+- 記録詳細と集計に休憩・下限補正・代休の計算根拠を表示
+- 完全統合版・下書き/編集履歴・会社カレンダー・全手当・保存キー・Drive/Apps Script・PWA識別IDを維持、キャッシュ版更新
 -->
 </body>
 </html>
