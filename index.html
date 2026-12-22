@@ -11,10 +11,10 @@
 <meta name="application-name" content="運転日報">
 <title>🚛 運転日報</title>
 <meta name="apple-mobile-web-app-title" content="運転日報">
-<meta name="application-version" content="2026.12.22.1">
+<meta name="application-version" content="2026.12.22.2">
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
-<!-- latest: PROD complete integrated PWA build 2026.12.22.1 -->
+<!-- latest: PROD complete integrated PWA build 2026.12.22.2 -->
 <link rel="manifest" href="./manifest.webmanifest?v=2026.11.09.2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
@@ -146,7 +146,7 @@ input[type=number]{-moz-appearance:textfield}
     <span id="appConnectionStatus">接続確認中…</span>
     <span id="appLocalSaveStatus">端末保存確認中…</span>
     <span id="appDriveSaveStatus">Drive保存確認中…</span>
-    <span id="appPwaStatus">v2026.12.22.1</span>
+    <span id="appPwaStatus">v2026.12.22.2</span>
   </div>
 </div>
 <div class="tabs">
@@ -194,7 +194,7 @@ input[type=number]{-moz-appearance:textfield}
           <div class="memo-btn" id="memoBtnKaneka" onclick="toggleKanekaMemo()">🏭 カネカ</div>
           <div class="memo-btn" onclick="openFareTableForMemo()" style="background:rgba(52,152,219,.15);border-color:var(--blue);color:var(--blue);">📋 客先</div>
         </div>
-        <button onclick="saveRecordAndMoveNext('inputJobAccordion')" class="time-save-btn" style="width:100%;margin-bottom:8px;">💾 保存</button>
+        
         <textarea class="input-field" id="jobMemo" rows="2" placeholder="例：○○工場→△△倉庫 など"></textarea>
       </div>
     </div>
@@ -206,7 +206,7 @@ input[type=number]{-moz-appearance:textfield}
     </div>
     <div class="accordion-body open" id="inputTimeAccordion" onclick="event.stopPropagation();">
       <div class="time-card time-card-start">
-        <div class="time-card-header"><div class="time-card-title">🚚 出勤時間</div><div class="time-card-value" id="startTimeDisplay">--:--</div><button class="time-save-btn" onclick="saveRecordAndMoveNext('inputTimeAccordion')">💾 保存</button></div>
+        <div class="time-card-header"><div class="time-card-title">🚚 出勤時間</div><div class="time-card-value" id="startTimeDisplay">--:--</div></div>
         <div class="time-subtitle">時間</div><div class="time-btn-row" id="startHourBtns"></div>
         <div class="time-subtitle">分</div><div class="time-btn-row" id="startMinBtns"><div class="time-btn" onclick="setMin('start',0)">00</div><div class="time-btn" onclick="setMin('start',30)">30</div></div>
       </div>
@@ -226,7 +226,7 @@ input[type=number]{-moz-appearance:textfield}
  <button type="button" class="copy-btn" onclick="clearAdditionalWork();autoCalcOvertime();">追加業務をクリア</button>
 </div>
 <div class="time-card time-card-ot">
-        <div class="time-card-header"><div class="time-card-title">⏰ 残業時間</div><div class="time-card-value" id="overtimeDisplay">なし</div><button class="time-save-btn" onclick="saveRecordAndMoveNext('inputTimeAccordion')">💾 保存</button></div>
+        <div class="time-card-header"><div class="time-card-title">⏰ 残業時間</div><div class="time-card-value" id="overtimeDisplay">なし</div></div>
         <div style="font-size:11px;color:var(--muted);line-height:1.6;margin-bottom:8px;">手動で変更して保存した残業時間は、記録・集計でもその値を優先します。出勤・退勤・追加業務の時刻を変更すると再計算します。</div><div class="time-subtitle">時間（0=残業なし）</div><div class="time-btn-row" id="overtimeHourBtns"></div>
         <div class="time-subtitle">分</div><div class="time-btn-row" id="overtimeMinBtns"><div class="time-btn" onclick="setOvertimeMin(0)">0</div><div class="time-btn" onclick="setOvertimeMin(15)">.25</div><div class="time-btn" onclick="setOvertimeMin(30)">.5</div><div class="time-btn" onclick="setOvertimeMin(45)">.75</div></div>
       </div>
@@ -239,7 +239,7 @@ input[type=number]{-moz-appearance:textfield}
       <div class="section-title" style="margin-bottom:0;">🛣️ 走行距離</div><span class="arrow">▼</span>
     </div>
     <div class="accordion-body" id="inputDistanceAccordion" onclick="event.stopPropagation();">
-      <button onclick="saveRecordAndMoveNext('inputDistanceAccordion')" class="time-save-btn" style="width:100%;margin-bottom:8px;">💾 保存</button>
+      
       <div style="display:flex;flex-direction:column;gap:8px;">
         <div style="display:flex;align-items:center;gap:8px;"><div style="font-size:11px;color:var(--muted);min-width:36px;">1台目</div><input class="input-field" type="number" min="0" id="distance1" placeholder="0" oninput="updateTotalDistance()" style="flex:1;min-width:0;"><div style="font-size:11px;color:var(--muted);">km</div><button type="button" class="distance-calc-button" onclick="openDistanceCalculator(1)" aria-label="1台目の走行距離を電卓で計算">🧮</button><button type="button" class="distance-mode-btn" id="distanceMode1" onclick="toggleDistanceMode(0)" style="display:none;" aria-label="1段目の距離手当を切り替え">ツーマン</button></div>
         <div style="display:flex;align-items:center;gap:8px;"><div style="font-size:11px;color:var(--muted);min-width:36px;">2台目</div><input class="input-field" type="number" min="0" id="distance2" placeholder="0" oninput="updateTotalDistance()" style="flex:1;min-width:0;"><div style="font-size:11px;color:var(--muted);">km</div><button type="button" class="distance-calc-button" onclick="openDistanceCalculator(2)" aria-label="2台目の走行距離を電卓で計算">🧮</button><button type="button" class="distance-mode-btn" id="distanceMode2" onclick="toggleDistanceMode(1)" style="display:none;" aria-label="2段目の距離手当を切り替え">ツーマン</button></div>
@@ -260,7 +260,7 @@ input[type=number]{-moz-appearance:textfield}
           <div class="input-label">🛌 長距離手当（円）</div>
           <div class="money-input-wrap"><input class="input-field" type="number" id="longDistancePay" placeholder="0" style="padding-right:32px;"><span class="yen">円</span></div>
           <button onclick="openFareTable()" class="copy-btn" style="background:rgba(52,152,219,.15);border-color:var(--blue);color:var(--blue);">📋 運行料金表を見る</button>
-          <button onclick="saveRecordAndMoveNext('inputPayAccordion')" class="copy-btn" style="background:rgba(232,96,28,.15);border-color:var(--accent);color:var(--accent);">💾 保存</button>
+          
         </div>
         <div>
           <div class="input-label" style="margin-bottom:8px;">☠️ 毒手当（1回 2,500円）</div>
@@ -2644,10 +2644,10 @@ var hist=jget('backupHistory',[]), gl=document.getElementById('backupGenerationL
 - バックアップ形式v7。Drive保存確認、残業・各種手当など既存機能を維持
 -->
 <script id="truckLogPwaIntegration">
-/* 運転日報 PWA 2026.12.22.1: display-only status; existing data keys stay unchanged. */
+/* 運転日報 PWA 2026.12.22.2: display-only status; existing data keys stay unchanged. */
 (function () {
   'use strict';
-  var VERSION = '2026.12.22.1';
+  var VERSION = '2026.12.22.2';
   var registration = null;
   var updateInFlight = null;
   var updateReady = false;
@@ -3120,6 +3120,12 @@ window.addEventListener('pageshow',label);
 - 入力画面のみ表示し、末尾の入力欄が隠れない余白と端末下部の安全領域に対応。ダイアログは固定ボタンより前面に表示
 - 既存の保存処理をそのまま呼び出し、日付確認・下書き・入力チェック・締め済み月の制限・追加業務等を維持
 - 全既存機能・残業/有休/代休計算・保存キー・Drive/Apps Script・PWA IDを維持、キャッシュ版更新
+-->
+<!--
+変更履歴 2026/12/22 PROD v2026.12.22.2
+- 入力画面の仕事・出勤時間・残業時間・走行距離・手当内の保存ボタン計5個を削除
+- 日報の保存は画面下の固定「入力内容を保存」ボタンへ統一。設定の単価保存・会社休日保存・バックアップ操作は維持
+- 入力項目・保存処理・下書き/履歴・計算・全既存機能・保存キー・Drive/Apps Script・PWA IDを維持、キャッシュ版更新
 -->
 </body>
 </html>
