@@ -11,10 +11,10 @@
 <meta name="application-name" content="運転日報">
 <title>🚛 運転日報</title>
 <meta name="apple-mobile-web-app-title" content="運転日報">
-<meta name="application-version" content="2026.12.22.2">
+<meta name="application-version" content="2026.12.22.3">
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
-<!-- latest: PROD complete integrated PWA build 2026.12.22.2 -->
+<!-- latest: PROD complete integrated PWA build 2026.12.22.3 -->
 <link rel="manifest" href="./manifest.webmanifest?v=2026.11.09.2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
@@ -146,7 +146,7 @@ input[type=number]{-moz-appearance:textfield}
     <span id="appConnectionStatus">接続確認中…</span>
     <span id="appLocalSaveStatus">端末保存確認中…</span>
     <span id="appDriveSaveStatus">Drive保存確認中…</span>
-    <span id="appPwaStatus">v2026.12.22.2</span>
+    <span id="appPwaStatus">v2026.12.22.3</span>
   </div>
 </div>
 <div class="tabs">
@@ -2644,10 +2644,10 @@ var hist=jget('backupHistory',[]), gl=document.getElementById('backupGenerationL
 - バックアップ形式v7。Drive保存確認、残業・各種手当など既存機能を維持
 -->
 <script id="truckLogPwaIntegration">
-/* 運転日報 PWA 2026.12.22.2: display-only status; existing data keys stay unchanged. */
+/* 運転日報 PWA 2026.12.22.3: display-only status; existing data keys stay unchanged. */
 (function () {
   'use strict';
-  var VERSION = '2026.12.22.2';
+  var VERSION = '2026.12.22.3';
   var registration = null;
   var updateInFlight = null;
   var updateReady = false;
@@ -3126,6 +3126,53 @@ window.addEventListener('pageshow',label);
 - 入力画面の仕事・出勤時間・残業時間・走行距離・手当内の保存ボタン計5個を削除
 - 日報の保存は画面下の固定「入力内容を保存」ボタンへ統一。設定の単価保存・会社休日保存・バックアップ操作は維持
 - 入力項目・保存処理・下書き/履歴・計算・全既存機能・保存キー・Drive/Apps Script・PWA IDを維持、キャッシュ版更新
+-->
+<script>
+(function(){
+  'use strict';
+  window.closeInputSectionFromBottom=function(id){
+    var body=document.getElementById(id),toggle=document.getElementById(id+'Toggle');
+    if(!body||!toggle)return;
+    closeInputAccordion(id);
+    requestAnimationFrame(function(){
+      var section=toggle.closest('.section')||toggle;
+      var offset=12;
+      document.querySelectorAll('.header,.tabs,#page-input > .section:first-child').forEach(function(el){
+        var rect=el.getBoundingClientRect();
+        if(rect.height>0)offset=Math.max(offset,rect.bottom+12);
+      });
+      var top=Math.max(0,section.getBoundingClientRect().top+window.pageYOffset-offset);
+      toggle.setAttribute('tabindex','-1');
+      toggle.focus({preventScroll:true});
+      var reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({top:top,behavior:reduced?'auto':'smooth'});
+    });
+  };
+  [
+    ['inputJobAccordion','仕事内容'],
+    ['inputTimeAccordion','時間'],
+    ['inputDistanceAccordion','距離'],
+    ['inputPayAccordion','手当']
+  ].forEach(function(item){
+    var body=document.getElementById(item[0]);
+    if(!body||body.querySelector('.input-close-bottom'))return;
+    var button=document.createElement('button');
+    button.type='button';
+    button.className='copy-btn input-close-bottom';
+    button.textContent='▲ '+item[1]+'を閉じる';
+    button.setAttribute('aria-controls',item[0]);
+    button.style.cssText='min-height:44px;margin-top:16px;font-weight:700;';
+    button.addEventListener('click',function(){closeInputSectionFromBottom(item[0]);});
+    body.appendChild(button);
+  });
+})();
+</script>
+<!--
+変更履歴 2026/12/22 PROD v2026.12.22.3
+- 仕事内容・時間・距離・手当の各入力項目の末尾に「▲ 閉じる」ボタンを追加
+- 入力内容を保持したまま折りたたみ、固定ヘッダーと日付欄の高さを考慮して項目見出しへ戻る
+- 既存の開閉状態保存を使用し、下部固定保存・下書き・履歴・残業/有休/代休・全既存機能・Drive/Apps Script連携を維持
+- 完全統合版index.html、PWAキャッシュのバージョン更新
 -->
 </body>
 </html>
