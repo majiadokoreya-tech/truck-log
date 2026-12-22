@@ -11,10 +11,10 @@
 <meta name="application-name" content="運転日報">
 <title>🚛 運転日報</title>
 <meta name="apple-mobile-web-app-title" content="運転日報">
-<meta name="application-version" content="2026.12.21.1">
+<meta name="application-version" content="2026.12.22.1">
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
-<!-- latest: PROD complete integrated PWA build 2026.12.21.1 -->
+<!-- latest: PROD complete integrated PWA build 2026.12.22.1 -->
 <link rel="manifest" href="./manifest.webmanifest?v=2026.11.09.2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
@@ -126,6 +126,13 @@ input[type=number]{-moz-appearance:textfield}
 .distance-calc-key.operator{color:var(--accent);font-weight:700}
 .distance-calc-error{min-height:22px;font-size:12px;color:var(--red);margin-bottom:6px}
 #distanceCalculatorApply:disabled{opacity:.45;cursor:not-allowed}
+
+/* Input save stays reachable without covering the last form fields. */
+#page-input{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px));scroll-padding-bottom:110px}
+.input-save-dock{display:none;position:fixed;left:0;right:0;bottom:0;z-index:480;background:var(--surface);border-top:1px solid var(--border);box-shadow:0 -3px 12px rgba(0,0,0,.08);padding:8px 16px calc(8px + env(safe-area-inset-bottom,0px))}
+#page-input.active .input-save-dock{display:block}
+.input-save-dock .main-btn{display:block;max-width:720px;min-height:48px;margin:0 auto;font-family:inherit;font-size:16px}
+@media print{.input-save-dock{display:none!important}}
 </style>
 </head>
 <body>
@@ -139,7 +146,7 @@ input[type=number]{-moz-appearance:textfield}
     <span id="appConnectionStatus">接続確認中…</span>
     <span id="appLocalSaveStatus">端末保存確認中…</span>
     <span id="appDriveSaveStatus">Drive保存確認中…</span>
-    <span id="appPwaStatus">v2026.12.21.1</span>
+    <span id="appPwaStatus">v2026.12.22.1</span>
   </div>
 </div>
 <div class="tabs">
@@ -271,6 +278,9 @@ input[type=number]{-moz-appearance:textfield}
         </div>
       </div>
     </div>
+  </div>
+  <div class="input-save-dock" role="region" aria-label="入力内容の保存">
+    <button type="button" class="main-btn accent" id="fixedInputSaveButton" onclick="saveRecord()">💾 入力内容を保存</button>
   </div>
 </div>
 
@@ -2634,10 +2644,10 @@ var hist=jget('backupHistory',[]), gl=document.getElementById('backupGenerationL
 - バックアップ形式v7。Drive保存確認、残業・各種手当など既存機能を維持
 -->
 <script id="truckLogPwaIntegration">
-/* 運転日報 PWA 2026.12.21.1: display-only status; existing data keys stay unchanged. */
+/* 運転日報 PWA 2026.12.22.1: display-only status; existing data keys stay unchanged. */
 (function () {
   'use strict';
-  var VERSION = '2026.12.21.1';
+  var VERSION = '2026.12.22.1';
   var registration = null;
   var updateInFlight = null;
   var updateReady = false;
@@ -3103,6 +3113,13 @@ window.addEventListener('pageshow',label);
 - 日付別下書き・編集履歴・完全バックアップと復元に追加業務を保持、旧記録/旧下書きは追加なしとして互換
 - 既存の通常業務残業・土日祝の休憩/代休・有休月内集計・距離/毒/トレーラー/長距離手当・保存キー・Drive/Apps Script・PWA IDを維持
 - 完全統合index.html、PWAキャッシュのバージョン更新
+-->
+<!--
+変更履歴 2026/12/22 PROD v2026.12.22.1
+- 入力画面の下端に「入力内容を保存」ボタンを固定し、スクロール位置によらず保存可能
+- 入力画面のみ表示し、末尾の入力欄が隠れない余白と端末下部の安全領域に対応。ダイアログは固定ボタンより前面に表示
+- 既存の保存処理をそのまま呼び出し、日付確認・下書き・入力チェック・締め済み月の制限・追加業務等を維持
+- 全既存機能・残業/有休/代休計算・保存キー・Drive/Apps Script・PWA IDを維持、キャッシュ版更新
 -->
 </body>
 </html>
