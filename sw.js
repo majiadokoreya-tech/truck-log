@@ -1,6 +1,6 @@
-/* 運転日報 PWA 2026.12.22.3 — same-origin static shell only. */
+/* 運転日報 PWA 2026.12.23.1 — same-origin static shell only. */
 'use strict';
-const VERSION = '2026.12.22.3';
+const VERSION = '2026.12.23.1';
 const CACHE_PREFIX = 'truck-log-pwa-shell-';
 const CACHE_NAME = CACHE_PREFIX + VERSION;
 const BASE_URL = new URL('./', self.location.href);

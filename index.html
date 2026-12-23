@@ -11,10 +11,10 @@
 <meta name="application-name" content="運転日報">
 <title>🚛 運転日報</title>
 <meta name="apple-mobile-web-app-title" content="運転日報">
-<meta name="application-version" content="2026.12.22.3">
+<meta name="application-version" content="2026.12.23.1">
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
-<!-- latest: PROD complete integrated PWA build 2026.12.22.3 -->
+<!-- latest: PROD complete integrated PWA build 2026.12.23.1 -->
 <link rel="manifest" href="./manifest.webmanifest?v=2026.11.09.2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
@@ -133,6 +133,9 @@ input[type=number]{-moz-appearance:textfield}
 #page-input.active .input-save-dock{display:block}
 .input-save-dock .main-btn{display:block;max-width:720px;min-height:48px;margin:0 auto;font-family:inherit;font-size:16px}
 @media print{.input-save-dock{display:none!important}}
+
+/* Prevent expansion from anchoring the viewport to a lower input row. */
+#page-input > .section{overflow-anchor:none}
 </style>
 </head>
 <body>
@@ -146,7 +149,7 @@ input[type=number]{-moz-appearance:textfield}
     <span id="appConnectionStatus">接続確認中…</span>
     <span id="appLocalSaveStatus">端末保存確認中…</span>
     <span id="appDriveSaveStatus">Drive保存確認中…</span>
-    <span id="appPwaStatus">v2026.12.22.3</span>
+    <span id="appPwaStatus">v2026.12.23.1</span>
   </div>
 </div>
 <div class="tabs">
@@ -714,20 +717,30 @@ function renderInputSummary(){
 }
 
 
+function scrollInputSectionIntoView(id,focusHeading){
+  var target=document.getElementById(id+'Toggle');
+  if(!target)return;
+  requestAnimationFrame(function(){
+    // Measure the section itself: a sticky heading's rectangle moves while scrolling.
+    var section=target.closest('.section')||target,offset=12;
+    document.querySelectorAll('.header,.tabs,#page-input > .section:first-child').forEach(function(el){
+      var height=el.getBoundingClientRect().height;
+      var stickyTop=parseFloat(getComputedStyle(el).top)||0;
+      if(height>0)offset=Math.max(offset,stickyTop+height+12);
+    });
+    var top=Math.max(0,section.getBoundingClientRect().top+window.pageYOffset-offset);
+    if(focusHeading){target.setAttribute('tabindex','-1');target.focus({preventScroll:true});}
+    var reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({top:top,behavior:reduced?'auto':'smooth'});
+  });
+}
 function jumpToInputSection(id){
   ['inputJobAccordion','inputTimeAccordion','inputDistanceAccordion','inputPayAccordion'].forEach(function(sectionId){
-    var body=document.getElementById(sectionId);
-    var toggle=document.getElementById(sectionId+'Toggle');
+    var body=document.getElementById(sectionId),toggle=document.getElementById(sectionId+'Toggle');
     if(body)body.classList.toggle('open',sectionId===id);
     if(toggle)toggle.classList.toggle('open',sectionId===id);
   });
-  var target=document.getElementById(id+'Toggle');
-  setTimeout(function(){
-    if(!target)return;
-    var stickyOffset=(id==='inputJobAccordion')?185:145;
-    var top=target.getBoundingClientRect().top+window.pageYOffset-stickyOffset;
-    window.scrollTo({top:Math.max(0,top),behavior:'smooth'});
-  },80);
+  scrollInputSectionIntoView(id,false);
 }
 
 function openOnlyNextRequiredAccordion(){
@@ -1693,7 +1706,7 @@ function editFromModal(){var r=getRecords().find(function(rec){return String(rec
 function deleteRecord(){if(activeModal===null)return;if(!deleteConfirmMode){deleteConfirmMode=true;var btn=document.querySelector('.modal-delete');btn.textContent='⚠️ もう一度タップで削除';btn.style.background='rgba(231,76,60,.4)';setTimeout(function(){deleteConfirmMode=false;if(btn){btn.textContent='🗑️ 削除';btn.style.background='rgba(231,76,60,.15)'}},3000);return}var records=getRecords().filter(function(r){return String(r.id)!==String(activeModal)});saveRecords(records);closeModalDirect();renderRecords();showToast('🗑️ 削除しました');}
 function saveInputAccordionState(id,isOpen){if(!id||id.indexOf('input')!==0)return;var state={};try{state=JSON.parse(devGetItem('truckInputAccordionState')||'{}')}catch(e){state={}}state[id]=!!isOpen;devSetItem('truckInputAccordionState',JSON.stringify(state));}
 function applyInputAccordionState(){var state={};try{state=JSON.parse(devGetItem('truckInputAccordionState')||'{}')}catch(e){state={}}['inputJobAccordion','inputTimeAccordion','inputDistanceAccordion','inputPayAccordion'].forEach(function(id){if(state[id]===undefined)return;var body=document.getElementById(id),toggle=document.getElementById(id+'Toggle');if(!body)return;body.classList.toggle('open',!!state[id]);if(toggle)toggle.classList.toggle('open',!!state[id])});}
-function toggleAccordion(el){var id=el.getAttribute?el.getAttribute('data-id'):el,body=document.getElementById(id),toggle=document.getElementById(id+'Toggle');if(!body)return;body.classList.toggle('open');if(toggle)toggle.classList.toggle('open',body.classList.contains('open'));saveInputAccordionState(id,body.classList.contains('open'));}
+function toggleAccordion(el){var id=el.getAttribute?el.getAttribute('data-id'):el,body=document.getElementById(id),toggle=document.getElementById(id+'Toggle');if(!body)return;body.classList.toggle('open');if(toggle)toggle.classList.toggle('open',body.classList.contains('open'));saveInputAccordionState(id,body.classList.contains('open'));if(id.indexOf('input')===0&&body.classList.contains('open'))scrollInputSectionIntoView(id,false);}
 var FARE_DATA=[
   {cat:'エステル',name:'BASFジャパン㈱ 磯原',start:'13:00',end:'20:30',pay:23000},
   {cat:'エステル',name:'CHEMIPAZ㈱ 静岡',start:'18:30',end:'15:00',pay:9800},
@@ -2644,10 +2657,10 @@ var hist=jget('backupHistory',[]), gl=document.getElementById('backupGenerationL
 - バックアップ形式v7。Drive保存確認、残業・各種手当など既存機能を維持
 -->
 <script id="truckLogPwaIntegration">
-/* 運転日報 PWA 2026.12.22.3: display-only status; existing data keys stay unchanged. */
+/* 運転日報 PWA 2026.12.23.1: display-only status; existing data keys stay unchanged. */
 (function () {
   'use strict';
-  var VERSION = '2026.12.22.3';
+  var VERSION = '2026.12.23.1';
   var registration = null;
   var updateInFlight = null;
   var updateReady = false;
@@ -3131,22 +3144,9 @@ window.addEventListener('pageshow',label);
 (function(){
   'use strict';
   window.closeInputSectionFromBottom=function(id){
-    var body=document.getElementById(id),toggle=document.getElementById(id+'Toggle');
-    if(!body||!toggle)return;
+    if(!document.getElementById(id)||!document.getElementById(id+'Toggle'))return;
     closeInputAccordion(id);
-    requestAnimationFrame(function(){
-      var section=toggle.closest('.section')||toggle;
-      var offset=12;
-      document.querySelectorAll('.header,.tabs,#page-input > .section:first-child').forEach(function(el){
-        var rect=el.getBoundingClientRect();
-        if(rect.height>0)offset=Math.max(offset,rect.bottom+12);
-      });
-      var top=Math.max(0,section.getBoundingClientRect().top+window.pageYOffset-offset);
-      toggle.setAttribute('tabindex','-1');
-      toggle.focus({preventScroll:true});
-      var reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      window.scrollTo({top:top,behavior:reduced?'auto':'smooth'});
-    });
+    scrollInputSectionIntoView(id,true);
   };
   [
     ['inputJobAccordion','仕事内容'],
@@ -3173,6 +3173,13 @@ window.addEventListener('pageshow',label);
 - 入力内容を保持したまま折りたたみ、固定ヘッダーと日付欄の高さを考慮して項目見出しへ戻る
 - 既存の開閉状態保存を使用し、下部固定保存・下書き・履歴・残業/有休/代休・全既存機能・Drive/Apps Script連携を維持
 - 完全統合版index.html、PWAキャッシュのバージョン更新
+-->
+<!--
+変更履歴 2026/12/23 PROD v2026.12.23.1
+- 仕事内容を開く/進捗から移動する際に地場ボタンがヘッダーに隠れるスクロール位置を修正
+- 張り付く見出しではなく項目本体の位置と、固定ヘッダー・日付欄の実測高さから移動先を計算
+- 入力項目の展開・下部からの閉じる操作で同じ位置調整を使用し、展開時のスクロールアンカー移動を抑制
+- 全既存機能・入力内容・下書き・保存/計算・Drive/Apps Script・PWA IDを維持、キャッシュ版更新
 -->
 </body>
 </html>
