@@ -11,10 +11,10 @@
 <meta name="application-name" content="運転日報">
 <title>🚛 運転日報</title>
 <meta name="apple-mobile-web-app-title" content="運転日報">
-<meta name="application-version" content="2026.12.23.1">
+<meta name="application-version" content="2026.12.28.1">
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
-<!-- latest: PROD complete integrated PWA build 2026.12.23.1 -->
+<!-- latest: PROD complete integrated PWA build 2026.12.28.1 -->
 <link rel="manifest" href="./manifest.webmanifest?v=2026.11.09.2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
@@ -149,7 +149,7 @@ input[type=number]{-moz-appearance:textfield}
     <span id="appConnectionStatus">接続確認中…</span>
     <span id="appLocalSaveStatus">端末保存確認中…</span>
     <span id="appDriveSaveStatus">Drive保存確認中…</span>
-    <span id="appPwaStatus">v2026.12.23.1</span>
+    <span id="appPwaStatus">v2026.12.28.1</span>
   </div>
 </div>
 <div class="tabs">
@@ -2344,7 +2344,7 @@ var hist=jget('backupHistory',[]), gl=document.getElementById('backupGenerationL
   var messageType='TRUCKLOG_GAS_BACKUP_RESULT';
   var historyKey='gasBackupHistoryV2';
   var requestTimeout=60000;
-  var verificationDelay=5*60*1000;
+  var verificationDelay=30*1000;
   var retentionPeriod=7*24*60*60*1000;
   var requests=new Map();
   var dueTimers=new Map();
@@ -2451,7 +2451,7 @@ var hist=jget('backupHistory',[]), gl=document.getElementById('backupGenerationL
   }
   function release(request){
     clearTimeout(request.timer);requests.delete(request.id);
-    request.entries.forEach(function(entry){checking.delete(entry.id);});
+    if(request.action!=='backup')request.entries.forEach(function(entry){checking.delete(entry.id);});
     setTimeout(function(){request.form.remove();request.frame.remove();},0);
   }
   function requestUnknown(request,message){
@@ -2542,11 +2542,12 @@ var hist=jget('backupHistory',[]), gl=document.getElementById('backupGenerationL
       var entry=request.entries[0];
       if(data.backupId!==entry.id){requestUnknown(request,'保存応答の送信IDが一致しません。保存未確認です。');return;}
       if(data.ok===true&&data.saved===true){saved(entry);showToast(entry.mode==='daily-auto'?'☁️ Google Driveに自動バックアップしました':'☁️ Driveへの保存を確認しました');}
-      else if(data.ok===false&&data.saved===false){entry.status='failed';entry.detail=String(data.error||'Apps Scriptから明確な保存失敗が返されました。');}
+      else if(data.ok===false&&data.saved===false&&entry.status!=='saved'){entry.status='failed';entry.detail=String(data.error||'Apps Scriptから明確な保存失敗が返されました。');}
       else markUnknown(entry,'保存成功を確認できない応答です。手動バックアップを実行してください。');
     }else if(request.action==='verify'){
       var results=Array.isArray(data.results)?data.results:[];
       request.entries.forEach(function(entry){
+        if(entry.status==='saved')return;
         var matches=results.filter(function(result){return result&&result.backupId===entry.id;});
         var result=matches.length===1?matches[0]:null;
         if(data.ok===true&&result&&result.saved===true)saved(entry);
@@ -2657,10 +2658,10 @@ var hist=jget('backupHistory',[]), gl=document.getElementById('backupGenerationL
 - バックアップ形式v7。Drive保存確認、残業・各種手当など既存機能を維持
 -->
 <script id="truckLogPwaIntegration">
-/* 運転日報 PWA 2026.12.23.1: display-only status; existing data keys stay unchanged. */
+/* 運転日報 PWA 2026.12.28.1: display-only status; existing data keys stay unchanged. */
 (function () {
   'use strict';
-  var VERSION = '2026.12.23.1';
+  var VERSION = '2026.12.28.1';
   var registration = null;
   var updateInFlight = null;
   var updateReady = false;
@@ -3180,6 +3181,13 @@ window.addEventListener('pageshow',label);
 - 張り付く見出しではなく項目本体の位置と、固定ヘッダー・日付欄の実測高さから移動先を計算
 - 入力項目の展開・下部からの閉じる操作で同じ位置調整を使用し、展開時のスクロールアンカー移動を抑制
 - 全既存機能・入力内容・下書き・保存/計算・Drive/Apps Script・PWA IDを維持、キャッシュ版更新
+-->
+<!--
+変更履歴 2026/12/28 PROD v2026.12.28.1
+- Drive保存の成功応答を受け取れない場合の自動再確認待ちを5分から30秒へ短縮。初回成功応答は従来どおり即時反映
+- 送信と照会が並行した場合に、保存確認済みを後着応答で未確認/失敗へ戻さず、照会中フラグを送信応答で解除しないよう修正
+- 送信ID・応答元・保存成功の照合、60秒の応答待ち上限、自動再送信なし、バックアップ履歴と保持数を維持
+- Apps Script・全既存機能・保存キー・計算・PWA IDを維持、キャッシュ版更新
 -->
 </body>
 </html>
