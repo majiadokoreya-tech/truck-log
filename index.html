@@ -11,10 +11,10 @@
 <meta name="application-name" content="運転日報">
 <title>🚛 運転日報</title>
 <meta name="apple-mobile-web-app-title" content="運転日報">
-<meta name="application-version" content="2026.12.28.1">
+<meta name="application-version" content="2026.12.29.1">
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
-<!-- latest: PROD complete integrated PWA build 2026.12.28.1 -->
+<!-- latest: PROD complete integrated PWA build 2026.12.29.1 -->
 <link rel="manifest" href="./manifest.webmanifest?v=2026.11.09.2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
@@ -149,7 +149,7 @@ input[type=number]{-moz-appearance:textfield}
     <span id="appConnectionStatus">接続確認中…</span>
     <span id="appLocalSaveStatus">端末保存確認中…</span>
     <span id="appDriveSaveStatus">Drive保存確認中…</span>
-    <span id="appPwaStatus">v2026.12.28.1</span>
+    <span id="appPwaStatus">v2026.12.29.1</span>
   </div>
 </div>
 <div class="tabs">
@@ -375,7 +375,7 @@ input[type=number]{-moz-appearance:textfield}
       <button onclick="saveSettings()" class="main-btn accent">💾 単価を保存</button>
       <hr style="border:none;border-top:1px solid var(--border);">
       <div class="section-title" style="margin-bottom:0;">🏢 会社休日管理</div>
-      <div class="rate-note">2027年1月は1〜3日・11日と土日が休み（16日土曜は出勤）として反映済みです。2月以降の会社休日は未確定です。<br>お盆休み・年末年始・GWなど、会社独自の休日を登録できます。登録日は休日手当・代休判定の対象になり、未入力の日を開くと「休み」と休日名が自動入力されます。</div>
+      <div class="rate-note">2027年の会社カレンダー（乗務員）を反映済みです。5/1は祝日扱いです。計画年休の8/9・8/10・12/29は勤務扱いとし、自動で休みの登録や有休消化を行いません。夏季休暇は8/12・8/13、年末休日は12/30・12/31です。<br>お盆休み・年末年始・GWなど、会社独自の休日を登録できます。登録日は休日手当・代休判定の対象になり、未入力の日を開くと「休み」と休日名が自動入力されます。</div>
       <div style="display:grid;grid-template-columns:1fr;gap:8px;">
         <div><div class="input-label" style="margin-bottom:6px;">日付</div><input class="input-field" type="date" id="companyHolidayDate"></div>
         <div><div class="input-label" style="margin-bottom:6px;">休日名</div><input class="input-field" type="text" id="companyHolidayName" placeholder="例：お盆休み"></div>
@@ -466,13 +466,26 @@ function devStorageKeys(){return Object.keys(localStorage).filter(function(k){re
 
 
 var JOB_EMOJI={'地場':'🚛','長距離':'🛌','毒手当':'☠️','毒×2':'☠️☠️','トレーラー':'🚜','横乗り':'👥','半日有給':'🌴','休み':'🏠'};
-// 2027年は確認済みの1月分のみ追加。2月以降の会社休日は未確定。
+// 2027年：2026/12/28作成の会社カレンダー（乗務員）＋利用者確認済みのメーデー祝日扱い。
 var HOLIDAYS=new Set([
-'2027-01-01','2027-01-11',
+'2027-01-01','2027-01-11','2027-02-11','2027-02-23','2027-03-22','2027-04-29','2027-05-01','2027-05-03','2027-05-04','2027-05-05','2027-07-19','2027-08-11','2027-09-20','2027-09-23','2027-10-11','2027-11-03','2027-11-23',
 '2024-01-01','2024-01-08','2024-02-11','2024-02-12','2024-02-23','2024-03-20','2024-04-29','2024-05-03','2024-05-04','2024-05-05','2024-05-06','2024-07-15','2024-08-11','2024-08-12','2024-09-16','2024-09-22','2024-09-23','2024-10-14','2024-11-03','2024-11-04','2024-11-23',
 '2025-01-01','2025-01-13','2025-02-11','2025-02-23','2025-02-24','2025-03-20','2025-04-29','2025-05-03','2025-05-04','2025-05-05','2025-05-06','2025-07-21','2025-08-11','2025-09-15','2025-09-22','2025-09-23','2025-10-13','2025-11-03','2025-11-23','2025-11-24',
 '2026-01-01','2026-01-02','2026-01-03','2026-01-12','2026-02-11','2026-02-23','2026-03-20','2026-04-29','2026-05-01','2026-05-03','2026-05-04','2026-05-05','2026-05-06','2026-07-20','2026-08-11','2026-09-21','2026-09-22','2026-09-23','2026-10-12','2026-11-03','2026-11-23']);
-var COMPANY_SAT_OFF=new Set(['2027-01-02','2027-01-09','2027-01-23','2027-01-30','2026-01-10','2026-01-24','2026-01-31','2026-02-07','2026-02-21','2026-03-07','2026-03-14','2026-03-28','2026-04-04','2026-04-11','2026-04-18','2026-04-25','2026-05-16','2026-05-23','2026-05-30','2026-06-06','2026-06-13','2026-06-20','2026-06-27','2026-07-04','2026-07-11','2026-07-18','2026-08-01','2026-08-08','2026-08-13','2026-08-14','2026-08-15','2026-08-22','2026-08-29','2026-09-05','2026-09-12','2026-09-19','2026-10-03','2026-10-10','2026-10-24','2026-10-31','2026-11-14','2026-11-21','2026-12-05','2026-12-12','2026-12-19','2026-12-26','2026-12-30','2026-12-31']);
+var COMPANY_SAT_OFF=new Set(['2027-01-02','2027-01-09','2027-01-23','2027-01-30','2027-02-06','2027-02-20','2027-03-13','2027-03-20','2027-03-27','2027-04-03','2027-04-10','2027-04-17','2027-04-24','2027-05-08','2027-05-15','2027-05-22','2027-05-29','2027-06-05','2027-06-12','2027-06-19','2027-06-26','2027-07-03','2027-07-10','2027-07-24','2027-07-31','2027-08-07','2027-08-14','2027-08-21','2027-08-28','2027-09-04','2027-09-18','2027-09-25','2027-10-02','2027-10-09','2027-10-23','2027-10-30','2027-11-13','2027-11-20','2027-12-04','2027-12-11','2027-12-18','2027-12-25','2026-01-10','2026-01-24','2026-01-31','2026-02-07','2026-02-21','2026-03-07','2026-03-14','2026-03-28','2026-04-04','2026-04-11','2026-04-18','2026-04-25','2026-05-16','2026-05-23','2026-05-30','2026-06-06','2026-06-13','2026-06-20','2026-06-27','2026-07-04','2026-07-11','2026-07-18','2026-08-01','2026-08-08','2026-08-13','2026-08-14','2026-08-15','2026-08-22','2026-08-29','2026-09-05','2026-09-12','2026-09-19','2026-10-03','2026-10-10','2026-10-24','2026-10-31','2026-11-14','2026-11-21','2026-12-05','2026-12-12','2026-12-19','2026-12-26','2026-12-30','2026-12-31']);
+// Official calendar is read-only reference data: do not create leave/rest records.
+var COMPANY_CALENDAR_2027_OFF={
+  "2027-01-02": "年始休み",
+  "2027-01-03": "年始休み",
+  "2027-08-12": "夏季休暇",
+  "2027-08-13": "夏季休暇",
+  "2027-12-30": "公休",
+  "2027-12-31": "特休日",
+  "2027-05-01": "メーデー（祝日扱い）"
+};
+// Planned annual-leave dates remain ordinary work dates. No automatic leave deduction.
+var COMPANY_CALENDAR_2027_PLANNED_NOTES=["2027-08-09", "2027-08-10", "2027-12-29"];
+function getCalendarHolidayName(dateStr){return getCompanyHolidayName(dateStr)||COMPANY_CALENDAR_2027_OFF[dateStr]||'';}
 var selectedJobs=[],toxicCount=0,trailerOn=false,editingId=null;
 var currentMonth=new Date().getMonth(),currentYear=new Date().getFullYear();
 var statsMonth=new Date().getMonth(),statsYear=new Date().getFullYear();
@@ -625,7 +638,7 @@ function applyCompanyHolidayDefaults(dateStr){
   clearOvertimePicker();
   return true;
 }
-function getDateColor(d,dow){if(HOLIDAYS.has(d)||dow===0)return'color:#e74c3c';if(isCompanyHoliday(d))return'color:#8e44ad';if(COMPANY_SAT_OFF.has(d))return'color:#3498db';return'';}
+function getDateColor(d,dow){if(HOLIDAYS.has(d)||dow===0)return'color:#e74c3c';if(getCalendarHolidayName(d))return'color:#8e44ad';if(COMPANY_SAT_OFF.has(d))return'color:#3498db';return'';}
 function showToast(msg,isErr){var t=document.getElementById('toast');t.textContent=msg;t.style.background=isErr?'var(--red)':'var(--green)';t.classList.add('show');setTimeout(function(){t.classList.remove('show');},2500);}
 function closeInputAccordion(id){
   var body=document.getElementById(id);
@@ -861,7 +874,7 @@ function isBlueSaturday(dateStr){
   return !!(dateStr&&COMPANY_SAT_OFF.has(dateStr));
 }
 function isCompanyHolidayOrNationalHoliday(dateStr){
-  return !!(dateStr&&(HOLIDAYS.has(dateStr)||isCompanyHoliday(dateStr)));
+  return !!(dateStr&&(HOLIDAYS.has(dateStr)||isCompanyHoliday(dateStr)||!!COMPANY_CALENDAR_2027_OFF[dateStr]));
 }
 function isHolidayWorkDate(dateStr){
   if(!dateStr)return false;
@@ -1459,7 +1472,7 @@ function getCalendarJobEmoji(r){
   return jobs.filter(function(j){return j!=='毒手当'&&j!=='毒×2';})
     .map(function(j){return JOB_EMOJI[j]||'';}).join('')+'☠️'.repeat(count);
 }
-function renderRecords(){var monthStr=currentYear+'-'+String(currentMonth+1).padStart(2,'0');document.getElementById('recordsMonthLabel').textContent=currentYear+'年'+(currentMonth+1)+'月';renderLeavePanel();var sw=document.getElementById('searchBox')?document.getElementById('searchBox').value.trim().toLowerCase():'';var list=document.getElementById('recordsList');if(sw){var res=getRecords().filter(function(r){return(r.jobMemo||'').toLowerCase().includes(sw)||(r.jobs||[]).join('').toLowerCase().includes(sw)}).sort(function(a,b){return b.date.localeCompare(a.date)});if(!res.length){list.innerHTML='<div class="empty"><div class="empty-icon">🔍</div>「'+sw+'」の記録はありません</div>';return}list.innerHTML=res.map(recordCardHtml).join('');return}var all=getRecords().filter(function(r){return r.date&&r.date.startsWith(monthStr)}),rm={};renderMonthOvertimeSummary(all);all.forEach(function(r){rm[r.date]=r});var firstDay=new Date(currentYear,currentMonth,1).getDay(),dim=new Date(currentYear,currentMonth+1,0).getDate(),html='<div class="cal-grid">';['日','月','火','水','木','金','土'].forEach(function(d,i){var c=i===0?'color:#e74c3c':i===6?'color:#3498db':'color:var(--muted)';html+='<div class="cal-head" style="'+c+'">'+d+'</div>'});for(var i=0;i<firstDay;i++)html+='<div class="cal-cell empty"></div>';for(var day=1;day<=dim;day++){var ds=currentYear+'-'+String(currentMonth+1).padStart(2,'0')+'-'+String(day).padStart(2,'0'),dow=new Date(currentYear,currentMonth,day).getDay(),r=rm[ds],hd=!!r,jobs=r?(r.jobs||[]):[],je=getCalendarJobEmoji(r);var dc=getDateColor(ds,dow),ih=HOLIDAYS.has(ds),companyHolidayName=getCompanyHolidayName(ds),dayCls='cal-cell '+(hd?'has-data ':'')+(companyHolidayName?'company-holiday-cell ':'')+(jobs.includes('休み')?'rest-day ':jobs.includes('半日有給')?'half-paid-day ':'');var isToday=ds===getLocalDateStr();html+='<div '+(isToday?'id="cal-today"':'')+' class="'+dayCls+'" onclick="'+(hd?'showModal('+r.id+')':"goToInput('"+ds+"')")+'" style="'+(isToday?'outline:2px solid #3498db;outline-offset:-2px;':'')+'"><div class="cal-day" style="'+dc+'">'+day+(ih?'🎌':'')+'</div>'+(companyHolidayName?'<div class="company-holiday-label">🏢 '+escapeHtml(companyHolidayName)+'</div>':'')+(hd?('<div class="cal-emoji">'+(je||'—')+'</div>'+(r.startTime?'<div class="cal-time">出 '+r.startTime+'</div>':'')+(r.endTime?'<div class="cal-time">退 '+r.endTime+'</div>':'')+(calcAdditionalWorkHours(r)>0?'<div class="cal-time">🗣 '+escapeHtml(r.additionalWorkStart)+'〜'+escapeHtml(r.additionalWorkEnd)+'</div>':'')+(calcEffectiveOvertimeHours(r)>0?'<div class="cal-time">残 '+formatHour(calcEffectiveOvertimeHours(r))+'h</div>':'')+(r.jobMemo?'<div class="cal-memo">'+escapeHtml(formatJobMemoText(r.jobMemo))+'</div>':'')):'')+'</div>'}list.innerHTML=html+'</div>';}
+function renderRecords(){var monthStr=currentYear+'-'+String(currentMonth+1).padStart(2,'0');document.getElementById('recordsMonthLabel').textContent=currentYear+'年'+(currentMonth+1)+'月';renderLeavePanel();var sw=document.getElementById('searchBox')?document.getElementById('searchBox').value.trim().toLowerCase():'';var list=document.getElementById('recordsList');if(sw){var res=getRecords().filter(function(r){return(r.jobMemo||'').toLowerCase().includes(sw)||(r.jobs||[]).join('').toLowerCase().includes(sw)}).sort(function(a,b){return b.date.localeCompare(a.date)});if(!res.length){list.innerHTML='<div class="empty"><div class="empty-icon">🔍</div>「'+sw+'」の記録はありません</div>';return}list.innerHTML=res.map(recordCardHtml).join('');return}var all=getRecords().filter(function(r){return r.date&&r.date.startsWith(monthStr)}),rm={};renderMonthOvertimeSummary(all);all.forEach(function(r){rm[r.date]=r});var firstDay=new Date(currentYear,currentMonth,1).getDay(),dim=new Date(currentYear,currentMonth+1,0).getDate(),html='<div class="cal-grid">';['日','月','火','水','木','金','土'].forEach(function(d,i){var c=i===0?'color:#e74c3c':i===6?'color:#3498db':'color:var(--muted)';html+='<div class="cal-head" style="'+c+'">'+d+'</div>'});for(var i=0;i<firstDay;i++)html+='<div class="cal-cell empty"></div>';for(var day=1;day<=dim;day++){var ds=currentYear+'-'+String(currentMonth+1).padStart(2,'0')+'-'+String(day).padStart(2,'0'),dow=new Date(currentYear,currentMonth,day).getDay(),r=rm[ds],hd=!!r,jobs=r?(r.jobs||[]):[],je=getCalendarJobEmoji(r);var dc=getDateColor(ds,dow),ih=HOLIDAYS.has(ds),companyHolidayName=getCalendarHolidayName(ds),dayCls='cal-cell '+(hd?'has-data ':'')+(companyHolidayName?'company-holiday-cell ':'')+(jobs.includes('休み')?'rest-day ':jobs.includes('半日有給')?'half-paid-day ':'');var isToday=ds===getLocalDateStr();html+='<div '+(isToday?'id="cal-today"':'')+' class="'+dayCls+'" onclick="'+(hd?'showModal('+r.id+')':"goToInput('"+ds+"')")+'" style="'+(isToday?'outline:2px solid #3498db;outline-offset:-2px;':'')+'"><div class="cal-day" style="'+dc+'">'+day+(ih?'🎌':'')+'</div>'+(companyHolidayName?'<div class="company-holiday-label">🏢 '+escapeHtml(companyHolidayName)+'</div>':'')+(hd?('<div class="cal-emoji">'+(je||'—')+'</div>'+(r.startTime?'<div class="cal-time">出 '+r.startTime+'</div>':'')+(r.endTime?'<div class="cal-time">退 '+r.endTime+'</div>':'')+(calcAdditionalWorkHours(r)>0?'<div class="cal-time">🗣 '+escapeHtml(r.additionalWorkStart)+'〜'+escapeHtml(r.additionalWorkEnd)+'</div>':'')+(calcEffectiveOvertimeHours(r)>0?'<div class="cal-time">残 '+formatHour(calcEffectiveOvertimeHours(r))+'h</div>':'')+(r.jobMemo?'<div class="cal-memo">'+escapeHtml(formatJobMemoText(r.jobMemo))+'</div>':'')):'')+'</div>'}list.innerHTML=html+'</div>';}
 
 function renderMonthOvertimeSummary(monthRecords){
   var el=document.getElementById('monthOvertimeSummaryText');
@@ -2658,10 +2671,10 @@ var hist=jget('backupHistory',[]), gl=document.getElementById('backupGenerationL
 - バックアップ形式v7。Drive保存確認、残業・各種手当など既存機能を維持
 -->
 <script id="truckLogPwaIntegration">
-/* 運転日報 PWA 2026.12.28.1: display-only status; existing data keys stay unchanged. */
+/* 運転日報 PWA 2026.12.29.1: display-only status; existing data keys stay unchanged. */
 (function () {
   'use strict';
-  var VERSION = '2026.12.28.1';
+  var VERSION = '2026.12.29.1';
   var registration = null;
   var updateInFlight = null;
   var updateReady = false;
@@ -3188,6 +3201,15 @@ window.addEventListener('pageshow',label);
 - 送信と照会が並行した場合に、保存確認済みを後着応答で未確認/失敗へ戻さず、照会中フラグを送信応答で解除しないよう修正
 - 送信ID・応答元・保存成功の照合、60秒の応答待ち上限、自動再送信なし、バックアップ履歴と保持数を維持
 - Apps Script・全既存機能・保存キー・計算・PWA IDを維持、キャッシュ版更新
+-->
+<!--
+変更履歴 2026/12/29 PROD v2026.12.29.1
+- 提供された2027年会社カレンダー（乗務員）の全12か月を反映。土曜の出勤/休日、祝日、夏季・年末年始の休日を登録
+- 利用者指定により5/1メーデーを祝日扱い。資料記載の乗務員勤務251日から、この指定で勤務判定は1日減る
+- 計画年休8/9・8/10・12/29は勤務扱い。休みの記録作成や有休の自動消化は行わない
+- 公式会社休日はカレンダーに名称表示し、休日残業/代休判定へ反映。既存の手動会社休日の登録・編集・削除を維持
+- 過年度カレンダー・既存記録・月初残数・有休計算・全手当・下書き/履歴・保存キー・Drive/Apps Script・PWA IDを維持
+- 完全統合版index.html、PWAキャッシュのバージョン更新
 -->
 </body>
 </html>
